@@ -1,0 +1,225 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection /products/{productId} (ID: ^[a-z0-9][a-z0-9-]{1,62}$)
+//     - Full CRUD by verified store admin (yenimovies2018@gmail.com)
+//     - Readable by authenticated users for live 3D catalog sync
+//
+//   Collection /orders/{orderDocId} (ID: Firestore auto-ID, 12..64 chars)
+//     - Created by buyer (ownerId == request.auth.uid); status locked to 'pending' on create
+//     - Admin can read/list all orders, update ONLY status/updatedAt, and delete orders
+//
+//   Subcollection /orders/{orderDocId}/items/{itemId}
+//     - Created atomically with parent order by buyer; admin can read/list and delete
+//
+//   Collection /wishlists/{userId} (ID: Firebase Auth UID)
+//     - Strictly owner-only get/create/update/delete; list denied
+//
+// Access Matrix:
+//   /products/{productId}:
+//     - get, list: authenticated users
+//     - create, update: isAdmin() && isValidProduct
+//     - delete: isAdmin()
+//   /orders/{orderDocId}:
+//     - get, list: owner or isAdmin()
+//     - create: authenticated owner (isValidOrder)
+//     - update: isAdmin() (ONLY status & updatedAt mutable)
+//     - delete: isAdmin()
+//   /orders/{orderDocId}/items/{itemId}:
+//     - get, list: owner or isAdmin()
+//     - create: authenticated owner atomically with parent order
+//     - update: denied
+//     - delete: isAdmin()
+//   /wishlists/{userId}:
+//     - get, create, update, delete: isOwner(userId)
+//     - list: denied
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped single store administrator
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'yenimovies2018@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedNonNegNumber(n, maxVal) {
+      return n is number && n >= 0 && n <= maxVal;
+    }
+
+    function isValidStock(stock) {
+      return stock is map
+        && stock.keys().hasAll(['bole', 'piassa', 'megenagna'])
+        && stock.keys().hasOnly(['bole', 'piassa', 'megenagna'])
+        && stock.bole is int && stock.bole >= 0 && stock.bole <= 10000
+        && stock.piassa is int && stock.piassa >= 0 && stock.piassa <= 10000
+        && stock.megenagna is int && stock.megenagna >= 0 && stock.megenagna <= 10000;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['laptops', 'desktops', 'accessories', 'printers', 'networking'];
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['pending', 'confirmed', 'preparing', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    function isValidProduct(data, productId) {
+      return productId.matches('^[a-z0-9][a-z0-9-]{1,62}$')
+        && data.keys().hasAll(['id', 'sku', 'name', 'brand', 'category', 'modelType', 'price', 'warranty', 'shortDesc', 'stock', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'sku', 'name', 'brand', 'category', 'modelType', 'modelUrl', 'imageUrl', 'badge',
+          'price', 'oldPrice', 'rating', 'reviewsCount', 'warranty', 'shortDesc',
+          'featured', 'screenTheme', 'stock', 'placement', 'inspectOffset',
+          'colors', 'optionsLabel', 'options', 'specs', 'reviews',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == productId
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.category is string && isValidCategory(data.category)
+        && data.modelType is string && data.modelType.size() >= 2 && data.modelType.size() <= 40
+        && (!('modelUrl' in data) || data.modelUrl == null || (data.modelUrl is string && data.modelUrl.size() <= 1000 && data.modelUrl.matches('^https://[^\\s/@]+(\\.[^\\s/@]+)+(/\\S*)?$')))
+        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && ((data.imageUrl.size() <= 1000 && data.imageUrl.matches('^https://[^\\s/@]+(\\.[^\\s/@]+)+(/\\S*)?$')) || (data.imageUrl.size() <= 350000 && data.imageUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')))))
+        && (!('badge' in data) || data.badge == null || (data.badge is string && data.badge.size() <= 32))
+        && isBoundedNonNegNumber(data.price, 5000000)
+        && (!('oldPrice' in data) || data.oldPrice == null || isBoundedNonNegNumber(data.oldPrice, 10000000))
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('reviewsCount' in data) || (data.reviewsCount is int && data.reviewsCount >= 0 && data.reviewsCount <= 100000))
+        && data.warranty is string && data.warranty.size() >= 1 && data.warranty.size() <= 120
+        && data.shortDesc is string && data.shortDesc.size() >= 1 && data.shortDesc.size() <= 600
+        && (!('featured' in data) || data.featured is bool)
+        && (!('screenTheme' in data) || data.screenTheme == null || (data.screenTheme is string && data.screenTheme.size() <= 32))
+        && isValidStock(data.stock)
+        && (!('placement' in data) || (data.placement is map && data.placement.keys().hasOnly(['position', 'rotation', 'scale'])))
+        && (!('inspectOffset' in data) || (data.inspectOffset is list && data.inspectOffset.size() == 3 && data.inspectOffset[0] is number && data.inspectOffset[1] is number && data.inspectOffset[2] is number))
+        && (!('colors' in data) || (data.colors is list && data.colors.size() >= 1 && data.colors.size() <= 10))
+        && (!('optionsLabel' in data) || (data.optionsLabel is string && data.optionsLabel.size() <= 64))
+        && (!('options' in data) || (data.options is list && data.options.size() >= 1 && data.options.size() <= 10))
+        && (!('specs' in data) || (data.specs is map && data.specs.keys().size() <= 20))
+        && (!('reviews' in data) || (data.reviews is list && data.reviews.size() <= 50))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPaymentMethod(pm) {
+      return pm in ['Telebirr', 'CBE Birr / CBE Mobile', 'Awash / Dashen / Abyssinia', 'Cash on Delivery'];
+    }
+
+    function isValidTotals(totals) {
+      return totals is map
+        && totals.keys().hasAll(['rawTotal', 'discount', 'subtotalExVat', 'vat', 'deliveryFee', 'grandTotal'])
+        && totals.keys().hasOnly(['rawTotal', 'discount', 'subtotalExVat', 'vat', 'deliveryFee', 'grandTotal'])
+        && isBoundedNonNegNumber(totals.rawTotal, 100000000)
+        && isBoundedNonNegNumber(totals.discount, 100000000)
+        && isBoundedNonNegNumber(totals.subtotalExVat, 100000000)
+        && isBoundedNonNegNumber(totals.vat, 100000000)
+        && isBoundedNonNegNumber(totals.deliveryFee, 500000)
+        && isBoundedNonNegNumber(totals.grandTotal, 100500000)
+        && totals.discount <= totals.rawTotal
+        && totals.subtotalExVat + totals.vat == totals.rawTotal - totals.discount
+        && totals.grandTotal == totals.subtotalExVat + totals.vat + totals.deliveryFee;
+    }
+
+    function isValidOrder(data, orderDocId) {
+      return orderDocId.size() >= 12 && orderDocId.size() <= 64
+        && data.keys().hasAll(['ownerId', 'id', 'date', 'customer', 'phone', 'deliveryLabel', 'eta', 'payment', 'status', 'itemCount', 'itemsSummary', 'totals', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'date', 'customer', 'phone', 'tin', 'deliveryLabel', 'eta', 'payment', 'status', 'itemCount', 'itemsSummary', 'totals', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.id is string && data.id.matches('^PTR-[0-9]{4}-[0-9]{4}$') && data.id.size() <= 32
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 80
+        && data.customer is string && data.customer.size() >= 2 && data.customer.size() <= 120
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 32
+        && (!('tin' in data) || data.tin == null || (data.tin is string && data.tin.size() <= 32))
+        && data.deliveryLabel is string && data.deliveryLabel.size() > 0 && data.deliveryLabel.size() <= 240
+        && data.eta is string && data.eta.size() > 0 && data.eta.size() <= 80
+        && data.payment is string && isValidPaymentMethod(data.payment)
+        && data.status == 'pending'
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50
+        && data.itemsSummary is string && data.itemsSummary.size() > 0 && data.itemsSummary.size() <= 1000
+        && isValidTotals(data.totals)
+        && data.createdAt == request.time
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidOrderStatusUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAll(['status', 'updatedAt'])
+        && request.resource.data.status is string
+        && isValidOrderStatus(request.resource.data.status)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function isValidOrderItem(data, orderDocId, itemId) {
+      return itemId.matches('^item-([0-9]|[1-4][0-9])$')
+        && data.keys().hasAll(['ownerId', 'productId', 'name', 'colorName', 'optionLabel', 'unitPrice', 'qty'])
+        && data.keys().hasOnly(['ownerId', 'productId', 'name', 'colorName', 'optionLabel', 'unitPrice', 'qty'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.productId is string && data.productId.matches('^[a-z0-9][a-z0-9-]{1,62}$')
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.colorName is string && data.colorName.size() > 0 && data.colorName.size() <= 80
+        && data.optionLabel is string && data.optionLabel.size() > 0 && data.optionLabel.size() <= 120
+        && isBoundedNonNegNumber(data.unitPrice, 5500000)
+        && data.qty is int && data.qty >= 1 && data.qty <= 100
+        && !exists(/databases/$(database)/documents/orders/$(orderDocId))
+        && existsAfter(/databases/$(database)/documents/orders/$(orderDocId))
+        && getAfter(/databases/$(database)/documents/orders/$(orderDocId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/orders/$(orderDocId)).data.createdAt == request.time;
+    }
+
+    function isValidWishlist(data, userId) {
+      return data.keys().hasAll(['ownerId', 'productIds', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'productIds', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.productIds is list && data.productIds.size() <= 50
+        && data.productIds.toSet().size() == data.productIds.size()
+        && data.updatedAt == request.time;
+    }
+
+    match /products/{productId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAdmin() && isValidProduct(request.resource.data, productId);
+      allow update: if isAdmin() && isValidProduct(request.resource.data, productId) && areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderDocId} {
+      allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data, orderDocId);
+      allow update: if isAdmin() && isValidOrderStatusUpdate();
+      allow delete: if isAdmin();
+
+      match /items/{itemId} {
+        allow get, list: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isAuthenticated() && isValidOrderItem(request.resource.data, orderDocId, itemId);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /wishlists/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidWishlist(request.resource.data, userId);
+      allow update: if isOwner(userId) && isValidWishlist(request.resource.data, userId) && areImmutableFieldsUnchanged(['ownerId']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

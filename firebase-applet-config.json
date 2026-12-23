@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyANWSvrR11Ila9ygv2tbYOqoddkmG0MyIU",
+  "appId": "1:165555848802:web:87c3b3941e4fd7e201333b",
+  "authDomain": "commanding-stack-6lkcn.firebaseapp.com",
+  "messagingSenderId": "165555848802",
+  "projectId": "commanding-stack-6lkcn",
+  "projectNumber": "165555848802",
+  "storageBucket": "commanding-stack-6lkcn.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "pitori-computer-db"
+}

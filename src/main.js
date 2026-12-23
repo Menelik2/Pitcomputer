@@ -1,0 +1,554 @@
+// Pitory Computer — Main Application Bootstrap
+import './style.css';
+import {
+  DEFAULT_PRODUCTS,
+  DELIVERY_ZONES,
+  PROMO_CODES,
+  ZONES,
+  getProductById,
+  syncCatalogProducts,
+} from './data/products.js';
+import { t } from './data/i18n.js';
+import { PitoryEngine } from './three/engine.js';
+import {
+  createLabelUpdater,
+  renderSupportModal,
+  renderTopBar,
+  renderZoneDock,
+  showToast,
+} from './ui/hud.js';
+import { renderInspector } from './ui/inspector.js';
+import {
+  renderBundleModal,
+  renderCatalogModal,
+  renderCompareModal,
+  renderProductDetailModal,
+} from './ui/catalog.js';
+import {
+  renderCartDrawer,
+  renderCheckoutModal,
+  renderOrdersModal,
+  renderReceiptModal,
+} from './ui/cart.js';
+import { renderAdminModal } from './ui/admin.js';
+import {
+  createProductInCloud,
+  deleteOrderFromCloud,
+  deleteProductInCloud,
+  fetchOrderItems,
+  isAdminUser,
+  saveOrderToCloud,
+  saveWishlistToCloud,
+  seedCatalogToCloud,
+  signInWithGoogle,
+  signOutUser,
+  subscribeUserData,
+  updateOrderStatusInCloud,
+  updateProductInCloud,
+} from './firebase.js';
+
+const UI_PREFS_KEY = 'pitori_ui_prefs_v1';
+
+function loadUiPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+const saved = loadUiPrefs();
+
+const state = {
+  lang: saved.lang || 'en',
+  currency: saved.currency || 'ETB',
+  lighting: saved.lighting || 'daylight',
+  activeZone: 'overview',
+  walkMode: false,
+  selectedProductId: null,
+  showLabels: true,
+  productSelections: {},
+  user: null,
+  wishlist: [],
+  compareIds: [],
+  cart: [],
+  orders: [],
+  adminOrders: [],
+  cloudCatalogActive: false,
+  promoCode: '',
+  deliveryZoneId: DELIVERY_ZONES[0].id,
+  cartOpen: false,
+  modalType: null,
+  detailProductId: null,
+  catalogFilter: 'all',
+  catalogQuery: '',
+  catalogSort: 'featured',
+  wishlistOnly: false,
+};
+
+function persistUiPrefs() {
+  localStorage.setItem(
+    UI_PREFS_KEY,
+    JSON.stringify({
+      lang: state.lang,
+      currency: state.currency,
+      lighting: state.lighting,
+    })
+  );
+}
+
+const canvas = document.getElementById('scene-canvas');
+const labelsLayer = document.getElementById('labels-layer');
+const topbarEl = document.getElementById('topbar');
+const hintBarEl = document.getElementById('hint-bar');
+const dockEl = document.getElementById('zone-dock');
+const inspectorEl = document.getElementById('inspector-panel');
+const cartEl = document.getElementById('cart-host');
+const modalEl = document.getElementById('modal-host');
+const loaderEl = document.getElementById('loader');
+
+const updateLabels = createLabelUpdater(labelsLayer, () => state, (productId) => {
+  actions.inspectIn3D(productId);
+});
+
+const engine = new PitoryEngine(canvas, {
+  onSelectProduct: (id) => {
+    state.selectedProductId = id;
+    renderAll();
+  },
+  onHoverProduct: () => {},
+  onLabelsUpdate: updateLabels,
+  onZoneChange: (zoneId) => {
+    state.activeZone = zoneId;
+    renderDockAndHint();
+  },
+});
+
+function applyBodyTheme() {
+  document.body.classList.toggle('theme-evening', state.lighting === 'evening');
+  document.body.classList.toggle('theme-studio', state.lighting === 'studio');
+  document.body.classList.toggle('theme-daylight', state.lighting === 'daylight');
+  engine.setLighting(state.lighting);
+}
+
+function renderTop() {
+  renderTopBar(
+    topbarEl,
+    {
+      ...state,
+      isAdmin: isAdminUser(state.user),
+      cartCount: state.cart.reduce((s, i) => s + i.qty, 0),
+      compareCount: state.compareIds.length,
+      ordersCount: state.orders.length,
+    },
+    actions
+  );
+}
+
+function renderDockAndHint() {
+  renderZoneDock(dockEl, state, actions);
+  hintBarEl.textContent = state.walkMode ? t(state.lang, 'walkHint') : t(state.lang, 'hint');
+}
+
+function renderModal() {
+  if (!state.modalType) {
+    modalEl.classList.remove('open');
+    return;
+  }
+  if (state.modalType === 'catalog') renderCatalogModal(modalEl, state, actions);
+  if (state.modalType === 'product') renderProductDetailModal(modalEl, state, actions);
+  if (state.modalType === 'compare') renderCompareModal(modalEl, state, actions);
+  if (state.modalType === 'bundle') renderBundleModal(modalEl, state, actions);
+  if (state.modalType === 'checkout') renderCheckoutModal(modalEl, state, actions);
+  if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
+  if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
+  if (state.modalType === 'support') renderSupportModal(modalEl, state, actions.closeModal);
+}
+
+function renderAll() {
+  renderTop();
+  renderDockAndHint();
+  renderInspector(inspectorEl, state, engine, actions);
+  renderCartDrawer(cartEl, state, actions);
+  renderModal();
+}
+
+const actions = {
+  goToZone(zoneId) {
+    state.activeZone = zoneId;
+    state.selectedProductId = null;
+    state.modalType = null;
+    if (state.walkMode) {
+      state.walkMode = false;
+      engine.setWalkMode(false);
+    }
+    engine.goToZone(zoneId);
+    renderAll();
+  },
+  inspectIn3D(productId) {
+    state.modalType = null;
+    state.cartOpen = false;
+    if (state.walkMode) {
+      state.walkMode = false;
+      engine.setWalkMode(false);
+    }
+    state.selectedProductId = productId;
+    engine.focusProduct(productId);
+    renderAll();
+  },
+  closeInspector() {
+    state.selectedProductId = null;
+    engine.clearSelection();
+    engine.goToZone(state.activeZone || 'overview');
+    renderInspector(inspectorEl, state, engine, actions);
+  },
+  selectColor(productId, colorId) {
+    const product = getProductById(productId);
+    if (!product) return;
+    state.productSelections[productId] = {
+      ...(state.productSelections[productId] || { optionId: product.options[0].id }),
+      colorId,
+    };
+    const col = product.colors.find((c) => c.id === colorId);
+    if (col) engine.setProductColor(productId, col.hex);
+    renderInspector(inspectorEl, state, engine, actions);
+  },
+  selectOption(productId, optionId) {
+    const product = getProductById(productId);
+    if (!product) return;
+    state.productSelections[productId] = {
+      ...(state.productSelections[productId] || { colorId: product.colors[0].id }),
+      optionId,
+    };
+    renderInspector(inspectorEl, state, engine, actions);
+  },
+  async toggleAuth() {
+    try {
+      if (state.user) {
+        await signOutUser();
+        showToast('Signed out');
+      } else {
+        await signInWithGoogle();
+        showToast('Signed in successfully', 'success');
+      }
+    } catch (err) {
+      if (err?.code === 'auth/popup-blocked') {
+        showToast('Please allow pop-ups in your browser to sign in');
+      } else if (err?.code !== 'auth/popup-closed-by-user') {
+        showToast('Sign-in was cancelled or unavailable');
+      }
+    }
+  },
+  async toggleWishlist(productId) {
+    const next = state.wishlist.includes(productId)
+      ? state.wishlist.filter((id) => id !== productId)
+      : [...state.wishlist, productId];
+    try {
+      const savedList = await saveWishlistToCloud(next);
+      state.wishlist = savedList;
+      showToast(savedList.includes(productId) ? 'Saved to wishlist' : 'Removed from saved items', 'success');
+      renderInspector(inspectorEl, state, engine, actions);
+      if (state.modalType === 'catalog') renderCatalogModal(modalEl, state, actions);
+      if (state.modalType === 'product') renderProductDetailModal(modalEl, state, actions);
+    } catch (err) {
+      if (err?.code === 'auth/popup-blocked') {
+        showToast('Allow pop-ups in Safari/Chrome to sign in and save');
+      } else {
+        showToast('Sign in with Google to save wishlist items');
+      }
+    }
+  },
+  toggleCompare(productId) {
+    const idx = state.compareIds.indexOf(productId);
+    if (idx >= 0) {
+      state.compareIds.splice(idx, 1);
+    } else {
+      if (state.compareIds.length >= 3) {
+        state.compareIds.shift();
+        showToast('Compare list holds 3 items — replaced oldest');
+      }
+      state.compareIds.push(productId);
+      showToast(`Added to compare (${state.compareIds.length}/3)`, 'success');
+    }
+    renderTop();
+    renderInspector(inspectorEl, state, engine, actions);
+  },
+  addToCart(product, color, option, unitPrice, silent = false) {
+    const totalStock = (Number(product.stock?.bole) || 0) + (Number(product.stock?.piassa) || 0) + (Number(product.stock?.megenagna) || 0);
+    if (totalStock <= 0) {
+      showToast('This item is currently out of stock');
+      return;
+    }
+    const maxStock = Math.max(1, Math.min(100, totalStock));
+    const key = `${product.id}|${color.id}|${option.id}`;
+    const existing = state.cart.find((i) => i.key === key);
+    if (existing) {
+      if (existing.qty >= maxStock) {
+        showToast(`Maximum available quantity reached (${maxStock})`);
+        return;
+      }
+      existing.qty += 1;
+    } else {
+      if (state.cart.length >= 50) {
+        showToast('Cart holds up to 50 line items per order');
+        return;
+      }
+      state.cart.push({
+        key,
+        productId: product.id,
+        name: product.name,
+        colorName: color.name,
+        optionLabel: option.label,
+        unitPrice,
+        qty: 1,
+      });
+    }
+    renderTop();
+    renderCartDrawer(cartEl, state, actions);
+    if (!silent) showToast(`${t(state.lang, 'added')}: ${product.name}`, 'success');
+  },
+  updateCartQty(key, delta) {
+    const item = state.cart.find((i) => i.key === key);
+    if (!item) return;
+    if (delta > 0) {
+      const p = getProductById(item.productId);
+      const maxStock = p
+        ? Math.min(100, (Number(p.stock?.bole) || 0) + (Number(p.stock?.piassa) || 0) + (Number(p.stock?.megenagna) || 0))
+        : 100;
+      if (item.qty >= maxStock) {
+        showToast(`Maximum available quantity reached (${maxStock})`);
+        return;
+      }
+    }
+    item.qty += delta;
+    if (item.qty <= 0) {
+      state.cart = state.cart.filter((i) => i.key !== key);
+      if (state.cart.length === 0) state.promoCode = '';
+      else if (state.promoCode === 'BUNDLE5' && state.cart.length < 2) state.promoCode = '';
+    }
+    renderTop();
+    renderCartDrawer(cartEl, state, actions);
+  },
+  removeCartItem(key) {
+    state.cart = state.cart.filter((i) => i.key !== key);
+    if (state.cart.length === 0) state.promoCode = '';
+    else if (state.promoCode === 'BUNDLE5' && state.cart.length < 2) state.promoCode = '';
+    renderTop();
+    renderCartDrawer(cartEl, state, actions);
+  },
+  setDeliveryZone(zoneId) {
+    state.deliveryZoneId = zoneId;
+    renderCartDrawer(cartEl, state, actions);
+  },
+  applyPromo(code) {
+    if (!code) {
+      state.promoCode = '';
+      showToast('Promo code cleared');
+    } else if (code === 'BUNDLE5' && state.cart.length < 2) {
+      showToast('Add at least 2 items to use BUNDLE5');
+    } else if (PROMO_CODES[code]) {
+      state.promoCode = code;
+      showToast(`Promo applied: ${PROMO_CODES[code].label}`, 'success');
+    } else {
+      showToast('Invalid code — try PITORY10, ADDIS5, or BUNDLE5');
+    }
+    renderCartDrawer(cartEl, state, actions);
+  },
+  openCart() {
+    state.modalType = null;
+    state.cartOpen = true;
+    renderModal();
+    renderCartDrawer(cartEl, state, actions);
+  },
+  closeCart() {
+    state.cartOpen = false;
+    renderCartDrawer(cartEl, state, actions);
+  },
+  openCatalog() {
+    state.cartOpen = false;
+    state.modalType = 'catalog';
+    renderCartDrawer(cartEl, state, actions);
+    renderModal();
+  },
+  openProductInfo(productId) {
+    state.cartOpen = false;
+    state.detailProductId = productId;
+    state.modalType = 'product';
+    renderCartDrawer(cartEl, state, actions);
+    renderModal();
+  },
+  openBundle() {
+    state.cartOpen = false;
+    state.modalType = 'bundle';
+    renderModal();
+  },
+  openCompare() {
+    state.cartOpen = false;
+    state.modalType = 'compare';
+    renderModal();
+  },
+  openOrders() {
+    state.cartOpen = false;
+    state.modalType = 'orders';
+    renderModal();
+  },
+  openAdmin() {
+    state.cartOpen = false;
+    state.modalType = 'admin';
+    renderCartDrawer(cartEl, state, actions);
+    renderModal();
+  },
+  openSupport() {
+    state.modalType = 'support';
+    renderModal();
+  },
+  openCheckout() {
+    state.cartOpen = false;
+    state.modalType = 'checkout';
+    renderCartDrawer(cartEl, state, actions);
+    renderModal();
+  },
+  closeModal() {
+    state.modalType = null;
+    modalEl.classList.remove('open');
+  },
+  updateCatalogState(patch, rerender = true) {
+    Object.assign(state, patch);
+    if (rerender) renderCatalogModal(modalEl, state, actions);
+  },
+  async completeOrder(order) {
+    const savedOrder = await saveOrderToCloud(order);
+    state.cart = [];
+    state.promoCode = '';
+    renderTop();
+    showToast(`Order ${order.id} confirmed!`, 'success');
+    return savedOrder;
+  },
+  loadOrderItems(orderDocId) {
+    return fetchOrderItems(orderDocId);
+  },
+  // ============ ADMIN CRUD HANDLERS ============
+  async adminSeedCatalog(defaultList) {
+    await seedCatalogToCloud(defaultList || DEFAULT_PRODUCTS);
+    showToast('Seeded 18 default showroom products!', 'success');
+  },
+  async adminSaveProduct(product, isNew) {
+    if (isNew) {
+      await createProductInCloud(product);
+      showToast(`Created: ${product.name}`, 'success');
+    } else {
+      await updateProductInCloud(product);
+      showToast(`Updated: ${product.name}`, 'success');
+    }
+  },
+  async adminDeleteProduct(productId) {
+    await deleteProductInCloud(productId);
+    showToast('Product deleted from catalog & 3D showroom');
+  },
+  async adminUpdateOrderStatus(orderDocId, status) {
+    await updateOrderStatusInCloud(orderDocId, status);
+    showToast(`Order status updated to "${status}"`, 'success');
+  },
+  async adminDeleteOrder(orderDocId) {
+    await deleteOrderFromCloud(orderDocId);
+    showToast('Order deleted');
+  },
+  async adminOpenOrderInvoice(orderDocId) {
+    const ord = state.adminOrders.find((o) => o.docId === orderDocId);
+    if (!ord) return;
+    const items = await fetchOrderItems(orderDocId);
+    renderReceiptModal(modalEl, { ...ord, items }, state, actions);
+  },
+  toggleCurrency() {
+    state.currency = state.currency === 'ETB' ? 'USD' : 'ETB';
+    persistUiPrefs();
+    renderAll();
+    showToast(`Currency switched to ${state.currency}`);
+  },
+  toggleLang() {
+    state.lang = state.lang === 'en' ? 'am' : 'en';
+    persistUiPrefs();
+    renderAll();
+    showToast(state.lang === 'am' ? 'ቋንቋ፡ አማርኛ' : 'Language: English');
+  },
+  toggleWalk() {
+    state.walkMode = !state.walkMode;
+    engine.setWalkMode(state.walkMode);
+    renderDockAndHint();
+    showToast(state.walkMode ? 'Walk Mode: WASD / Arrows to explore' : 'Orbit Mode enabled');
+  },
+  cycleLighting() {
+    const order = ['daylight', 'studio', 'evening'];
+    state.lighting = order[(order.indexOf(state.lighting) + 1) % order.length];
+    persistUiPrefs();
+    applyBodyTheme();
+    renderDockAndHint();
+  },
+};
+
+// Live Firebase subscriptions gated strictly inside onAuthStateChanged
+subscribeUserData({
+  onOrders: (orders) => {
+    state.orders = orders;
+    renderTop();
+    if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
+  },
+  onAllOrders: (allOrders) => {
+    state.adminOrders = allOrders;
+    if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
+  },
+  onWishlist: (wishlist) => {
+    state.wishlist = wishlist;
+    renderInspector(inspectorEl, state, engine, actions);
+    if (state.modalType === 'catalog') renderCatalogModal(modalEl, state, actions);
+  },
+  onProducts: (cloudProducts) => {
+    if (cloudProducts && cloudProducts.length > 0) {
+      state.cloudCatalogActive = true;
+      syncCatalogProducts(cloudProducts);
+      engine.syncProducts(cloudProducts);
+    } else {
+      state.cloudCatalogActive = false;
+      syncCatalogProducts(DEFAULT_PRODUCTS);
+      engine.syncProducts(DEFAULT_PRODUCTS);
+    }
+    renderAll();
+  },
+  onAuthChange: (user) => {
+    state.user = user;
+    renderTop();
+    if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
+    if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
+  },
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+    if (e.key === 'Escape') actions.closeModal();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (state.modalType) actions.closeModal();
+    else if (state.cartOpen) actions.closeCart();
+    else if (state.selectedProductId) actions.closeInspector();
+  } else if (e.key === '/') {
+    e.preventDefault();
+    actions.openCatalog();
+    setTimeout(() => modalEl.querySelector('#cat-search')?.focus(), 40);
+  } else if (e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+    actions.openAdmin();
+  } else if (e.key === 'r' || e.key === 'R') {
+    actions.goToZone('overview');
+  } else {
+    const idx = parseInt(e.key, 10) - 1;
+    if (idx >= 0 && idx < ZONES.length) {
+      actions.goToZone(ZONES[idx].id);
+    }
+  }
+});
+
+// Boot
+applyBodyTheme();
+renderAll();
+setTimeout(() => loaderEl.classList.add('done'), 420);

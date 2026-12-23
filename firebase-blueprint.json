@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Store Product",
+      "description": "Catalog product managed by Pitori Computer admin and synced to the 3D showroom.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "URL-safe slug product ID", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
+        "sku": { "type": "string", "description": "SKU identifier", "maxLength": 40 },
+        "name": { "type": "string", "description": "Product display title", "maxLength": 120 },
+        "brand": { "type": "string", "description": "Manufacturer brand", "maxLength": 60 },
+        "category": { "type": "string", "description": "laptops | desktops | accessories | printers | networking", "maxLength": 24 },
+        "modelType": { "type": "string", "description": "Procedural 3D model template key", "maxLength": 40 },
+        "badge": { "type": ["string", "null"], "description": "Optional highlight badge", "maxLength": 32 },
+        "price": { "type": "number", "description": "Base price in ETB (0..5000000)" },
+        "oldPrice": { "type": ["number", "null"], "description": "Optional strike-through price in ETB" },
+        "rating": { "type": "number", "description": "Rating 1..5" },
+        "reviewsCount": { "type": "integer", "description": "Review count 0..100000" },
+        "warranty": { "type": "string", "description": "Warranty label", "maxLength": 120 },
+        "shortDesc": { "type": "string", "description": "Short marketing description", "maxLength": 600 },
+        "featured": { "type": "boolean", "description": "Whether featured on the hero turntable" },
+        "screenTheme": { "type": ["string", "null"], "description": "Optional 3D screen texture theme", "maxLength": 32 },
+        "stock": { "type": "object", "description": "Branch stock map { bole, piassa, megenagna }" },
+        "placement": { "type": "object", "description": "Optional 3D placement { position, rotation, scale }" },
+        "inspectOffset": { "type": "array", "description": "Optional camera offset [x, y, z]" },
+        "colors": { "type": "array", "description": "Finish swatches array" },
+        "optionsLabel": { "type": "string", "description": "Configuration group label", "maxLength": 64 },
+        "options": { "type": "array", "description": "Configuration options array" },
+        "specs": { "type": "object", "description": "Key-value technical specification map" },
+        "reviews": { "type": "array", "description": "Customer reviews list" },
+        "createdAt": { "type": "timestamp", "description": "Firestore creation timestamp" },
+        "updatedAt": { "type": "timestamp", "description": "Firestore last updated timestamp" }
+      },
+      "required": ["id", "sku", "name", "brand", "category", "modelType", "price", "warranty", "shortDesc", "stock", "updatedAt"]
+    },
+    "Order": {
+      "title": "Customer Order",
+      "description": "Order receipt owned by buyer; readable/status-updatable/deletable by store admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the buyer", "maxLength": 128 },
+        "id": { "type": "string", "description": "Human-readable order number (PTR-2026-XXXX)", "maxLength": 32, "pattern": "^PTR-[0-9]{4}-[0-9]{4}$" },
+        "date": { "type": "string", "description": "Formatted order date", "maxLength": 80 },
+        "customer": { "type": "string", "description": "Buyer full name", "maxLength": 120 },
+        "phone": { "type": "string", "description": "Ethiopian contact phone number", "maxLength": 32 },
+        "tin": { "type": ["string", "null"], "description": "Optional buyer TIN", "maxLength": 32 },
+        "deliveryLabel": { "type": "string", "description": "Delivery address or branch pickup label", "maxLength": 240 },
+        "eta": { "type": "string", "description": "Estimated delivery window", "maxLength": 80 },
+        "payment": { "type": "string", "description": "Selected payment method name", "maxLength": 80 },
+        "status": { "type": "string", "description": "pending | confirmed | preparing | shipped | delivered | cancelled" },
+        "itemCount": { "type": "integer", "description": "Total number of line items in order (1..50)" },
+        "itemsSummary": { "type": "string", "description": "Compact readable summary of purchased items", "maxLength": 1000 },
+        "totals": { "type": "object", "description": "Calculated ETB subtotalExVat, vat, discount, deliveryFee, rawTotal, and grandTotal" },
+        "createdAt": { "type": "timestamp", "description": "Firestore server timestamp (== request.time)" },
+        "updatedAt": { "type": "timestamp", "description": "Firestore timestamp when admin updates status" }
+      },
+      "required": ["ownerId", "id", "date", "customer", "phone", "deliveryLabel", "eta", "payment", "itemCount", "itemsSummary", "totals", "createdAt"]
+    },
+    "OrderItem": {
+      "title": "Order Line Item",
+      "description": "Validated individual item purchased inside an order subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID matching parent order owner", "maxLength": 128 },
+        "productId": { "type": "string", "description": "Catalog product ID", "maxLength": 64 },
+        "name": { "type": "string", "description": "Product display name", "maxLength": 120 },
+        "colorName": { "type": "string", "description": "Selected finish name", "maxLength": 80 },
+        "optionLabel": { "type": "string", "description": "Selected configuration label", "maxLength": 120 },
+        "unitPrice": { "type": "number", "description": "Unit price in ETB (0..2000000)" },
+        "qty": { "type": "integer", "description": "Quantity (1..100)" }
+      },
+      "required": ["ownerId", "productId", "name", "colorName", "optionLabel", "unitPrice", "qty"]
+    },
+    "Wishlist": {
+      "title": "Saved Wishlist",
+      "description": "Per-user list of saved catalog product IDs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID matching document ID", "maxLength": 128 },
+        "productIds": { "type": "array", "description": "Unique array of product IDs (max 50)" },
+        "updatedAt": { "type": "timestamp", "description": "Firestore server timestamp (== request.time)" }
+      },
+      "required": ["ownerId", "productIds", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Live catalog readable by authenticated users; full CRUD restricted to store admin"
+    },
+    "/orders/{orderDocId}": {
+      "schema": "Order",
+      "description": "Customer order headers scoped to ownerId; admin can list, update status, and delete"
+    },
+    "/orders/{orderDocId}/items/{itemId}": {
+      "schema": "OrderItem",
+      "description": "Validated line items belonging to parent order ownerId; admin can read and delete"
+    },
+    "/wishlists/{userId}": {
+      "schema": "Wishlist",
+      "description": "Private saved wishlist document scoped strictly to userId"
+    }
+  }
+}

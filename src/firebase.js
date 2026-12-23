@@ -1,0 +1,439 @@
+// Firebase Auth (Google Sign-In) & Firestore Enterprise integration for Pitory Computer
+import { initializeApp } from 'firebase/app';
+import {
+  GoogleAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+
+export const ADMIN_EMAIL = 'yenimovies2018@gmail.com';
+
+// Firebase Auth pre-authorizes localhost, not numeric 127.0.0.1
+if (typeof window !== 'undefined' && window.location.hostname === '127.0.0.1') {
+  const next = new URL(window.location.href);
+  next.hostname = 'localhost';
+  window.location.replace(next.toString());
+}
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+const provider = new GoogleAuthProvider();
+
+export const OperationType = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+};
+
+export function isAdminUser(user) {
+  return !!(
+    user &&
+    user.email &&
+    user.email.toLowerCase() === ADMIN_EMAIL &&
+    user.emailVerified === true
+  );
+}
+
+export function handleFirestoreError(error, operationType, path) {
+  const u = auth.currentUser;
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    operationType,
+    path,
+    authInfo: {
+      userId: u?.uid ?? null,
+      email: u?.email ?? null,
+      emailVerified: u?.emailVerified ?? null,
+      isAnonymous: u?.isAnonymous ?? null,
+      tenantId: u?.tenantId ?? null,
+      providerInfo:
+        u?.providerData?.map((p) => ({
+          providerId: p.providerId,
+          email: p.email,
+        })) || [],
+    },
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function signInWithGoogle() {
+  const result = await signInWithPopup(auth, provider);
+  return result.user;
+}
+
+export async function signOutUser() {
+  await signOut(auth);
+}
+
+export async function ensureSignedIn() {
+  if (auth.currentUser) return auth.currentUser;
+  return signInWithGoogle();
+}
+
+export function subscribeUserData({ onOrders, onAllOrders, onWishlist, onProducts, onAuthChange }) {
+  let unsubOrders = null;
+  let unsubAllOrders = null;
+  let unsubWishlist = null;
+  let unsubProducts = null;
+
+  const stopListeners = () => {
+    if (unsubOrders) { unsubOrders(); unsubOrders = null; }
+    if (unsubAllOrders) { unsubAllOrders(); unsubAllOrders = null; }
+    if (unsubWishlist) { unsubWishlist(); unsubWishlist = null; }
+    if (unsubProducts) { unsubProducts(); unsubProducts = null; }
+  };
+
+  const unsubAuth = onAuthStateChanged(auth, async (user) => {
+    stopListeners();
+    onAuthChange?.(user);
+    if (!user) {
+      onOrders?.([]);
+      onAllOrders?.([]);
+      onWishlist?.([]);
+      return;
+    }
+
+    // Buyer's own orders
+    const ordersQuery = query(
+      collection(db, 'orders'),
+      where('ownerId', '==', user.uid)
+    );
+    unsubOrders = onSnapshot(
+      ordersQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ ...d.data(), docId: d.id }))
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        onOrders?.(list);
+      },
+      (err) => {
+        console.error('Orders listener failed:', err);
+        onOrders?.([]);
+      }
+    );
+
+    // Live catalog sync for signed-in users
+    unsubProducts = onSnapshot(
+      collection(db, 'products'),
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          onProducts?.(list);
+        } else {
+          onProducts?.(null);
+        }
+      },
+      (err) => {
+        console.error('Products listener failed:', err);
+      }
+    );
+
+    // Admin global orders stream
+    if (isAdminUser(user)) {
+      unsubAllOrders = onSnapshot(
+        collection(db, 'orders'),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ ...d.data(), docId: d.id }))
+            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          onAllOrders?.(list);
+        },
+        (err) => {
+          console.error('Admin orders listener failed:', err);
+          onAllOrders?.([]);
+        }
+      );
+    } else {
+      onAllOrders?.([]);
+    }
+
+    // Wishlist doc scoped to user.uid
+    const wlRef = doc(db, 'wishlists', user.uid);
+    unsubWishlist = onSnapshot(
+      wlRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          onWishlist?.(Array.isArray(data.productIds) ? data.productIds : []);
+        } else {
+          onWishlist?.([]);
+        }
+      },
+      (err) => {
+        console.error('Wishlist listener failed:', err);
+        onWishlist?.([]);
+      }
+    );
+
+    try {
+      await getDoc(wlRef);
+    } catch (err) {
+      if (String(err).includes('the client is offline')) {
+        console.warn('Firestore client appears offline — verify configuration.');
+      }
+    }
+  });
+
+  return () => {
+    stopListeners();
+    unsubAuth();
+  };
+}
+
+export async function fetchOrderItems(orderDocId) {
+  const user = await ensureSignedIn();
+  const q = isAdminUser(user)
+    ? collection(db, 'orders', orderDocId, 'items')
+    : query(collection(db, 'orders', orderDocId, 'items'), where('ownerId', '==', user.uid));
+  try {
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data());
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `orders/${orderDocId}/items`);
+  }
+}
+
+export async function saveOrderToCloud(order) {
+  const user = await ensureSignedIn();
+  const orderRef = doc(collection(db, 'orders'));
+  const itemsSummary = order.items
+    .map((i) => `${i.qty}× ${i.name}`)
+    .join(', ')
+    .slice(0, 1000);
+
+  const rawTotal = Math.round(Number(order.totals.rawTotal || 0));
+  const discount = Math.min(rawTotal, Math.round(Number(order.totals.discount || 0)));
+  const net = rawTotal - discount;
+  const subtotalExVat = Math.round(net / 1.15);
+  const vat = net - subtotalExVat;
+  const deliveryFee = Math.round(Number(order.totals.deliveryFee || 0));
+  const grandTotal = net + deliveryFee;
+
+  const payload = {
+    ownerId: user.uid,
+    id: order.id,
+    date: order.date,
+    customer: order.customer,
+    phone: order.phone,
+    tin: order.tin || null,
+    deliveryLabel: order.deliveryLabel,
+    eta: order.eta,
+    payment: order.payment,
+    status: 'pending',
+    itemCount: order.items.length,
+    itemsSummary,
+    totals: {
+      rawTotal,
+      discount,
+      subtotalExVat,
+      vat,
+      deliveryFee,
+      grandTotal,
+    },
+    createdAt: serverTimestamp(),
+  };
+
+  const batch = writeBatch(db);
+  batch.set(orderRef, payload);
+
+  order.items.slice(0, 50).forEach((item, idx) => {
+    const itemRef = doc(db, 'orders', orderRef.id, 'items', `item-${idx}`);
+    batch.set(itemRef, {
+      ownerId: user.uid,
+      productId: String(item.productId).slice(0, 64),
+      name: String(item.name).slice(0, 120),
+      colorName: String(item.colorName).slice(0, 80),
+      optionLabel: String(item.optionLabel).slice(0, 120),
+      unitPrice: Math.round(Number(item.unitPrice || 0)),
+      qty: Math.max(1, Math.min(100, Math.round(Number(item.qty || 1)))),
+    });
+  });
+
+  try {
+    await batch.commit();
+    return { ...payload, docId: orderRef.id, items: order.items };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `orders/${orderRef.id}`);
+  }
+}
+
+export async function saveWishlistToCloud(productIds) {
+  const user = await ensureSignedIn();
+  const uniqueIds = [...new Set(productIds)].slice(0, 50);
+  try {
+    await setDoc(doc(db, 'wishlists', user.uid), {
+      ownerId: user.uid,
+      productIds: uniqueIds,
+      updatedAt: serverTimestamp(),
+    });
+    return uniqueIds;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `wishlists/${user.uid}`);
+  }
+}
+
+// ============ ADMIN CRUD OPERATIONS ============
+
+const SAFE_HTTPS_RE = /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/;
+const SAFE_DATA_IMG_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+function sanitizeModelUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 1000) return null;
+  if (!SAFE_HTTPS_RE.test(s)) return null;
+  return s;
+}
+
+function sanitizeImageUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.length <= 350000 && SAFE_DATA_IMG_RE.test(s)) {
+    return s;
+  }
+  if (s.length <= 1000 && SAFE_HTTPS_RE.test(s)) {
+    return s;
+  }
+  return null;
+}
+
+function buildProductPayload(p, isNew = false) {
+  const payload = {
+    id: String(p.id).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63),
+    sku: String(p.sku || 'PTR-NEW').slice(0, 40),
+    name: String(p.name || 'Untitled Product').slice(0, 120),
+    brand: String(p.brand || 'Pitory').slice(0, 60),
+    category: p.category || 'laptops',
+    modelType: String(p.modelType || 'laptop-pro').slice(0, 40),
+    modelUrl: sanitizeModelUrl(p.modelUrl),
+    imageUrl: sanitizeImageUrl(p.imageUrl),
+    badge: p.badge ? String(p.badge).slice(0, 32) : null,
+    price: Math.max(0, Math.min(5000000, Math.round(Number(p.price || 0)))),
+    oldPrice: p.oldPrice ? Math.max(0, Math.min(10000000, Math.round(Number(p.oldPrice)))) : null,
+    rating: Math.max(0, Math.min(5, Number(p.rating ?? 4.8))),
+    reviewsCount: Math.max(0, Math.min(100000, Math.round(Number(p.reviewsCount ?? 0)))),
+    warranty: String(p.warranty || '1 Year Pitory Warranty').slice(0, 120),
+    shortDesc: String(p.shortDesc || 'Official Pitory Computer Ethiopia product.').slice(0, 600),
+    featured: !!p.featured,
+    screenTheme: p.screenTheme ? String(p.screenTheme).slice(0, 32) : null,
+    stock: {
+      bole: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.bole || 0)))),
+      piassa: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.piassa || 0)))),
+      megenagna: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.megenagna || 0)))),
+    },
+    placement: p.placement || undefined,
+    inspectOffset: Array.isArray(p.inspectOffset) && p.inspectOffset.length === 3 ? p.inspectOffset : undefined,
+    colors: Array.isArray(p.colors) && p.colors.length > 0 ? p.colors.slice(0, 10) : [{ id: 'default', name: 'Standard', hex: '#374151', priceDelta: 0 }],
+    optionsLabel: String(p.optionsLabel || 'Configuration').slice(0, 64),
+    options: Array.isArray(p.options) && p.options.length > 0 ? p.options.slice(0, 10) : [{ id: 'std', label: 'Standard Spec', priceDelta: 0 }],
+    specs: p.specs && typeof p.specs === 'object' ? p.specs : { Warranty: String(p.warranty || '1 Year Warranty') },
+    reviews: Array.isArray(p.reviews) ? p.reviews.slice(0, 50) : [],
+    updatedAt: serverTimestamp(),
+  };
+  if (isNew) payload.createdAt = serverTimestamp();
+  // Strip undefined keys for Firestore
+  Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+  return payload;
+}
+
+export async function createProductInCloud(product) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  const payload = buildProductPayload(product, true);
+  try {
+    await setDoc(doc(db, 'products', payload.id), payload);
+    return payload;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `products/${payload.id}`);
+  }
+}
+
+export async function updateProductInCloud(product) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  const payload = buildProductPayload(product, false);
+  try {
+    await setDoc(doc(db, 'products', payload.id), payload, { merge: true });
+    return payload;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `products/${payload.id}`);
+  }
+}
+
+export async function deleteProductInCloud(productId) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  try {
+    await deleteDoc(doc(db, 'products', productId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `products/${productId}`);
+  }
+}
+
+export async function seedCatalogToCloud(defaultProducts) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  try {
+    const existingSnap = await getDocs(collection(db, 'products'));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const batch = writeBatch(db);
+    defaultProducts.forEach((p) => {
+      const exists = existingIds.has(p.id);
+      const payload = buildProductPayload(p, !exists);
+      batch.set(doc(db, 'products', payload.id), payload, exists ? { merge: true } : undefined);
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'products');
+  }
+}
+
+export async function updateOrderStatusInCloud(orderDocId, status) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  try {
+    await updateDoc(doc(db, 'orders', orderDocId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `orders/${orderDocId}`);
+  }
+}
+
+export async function deleteOrderFromCloud(orderDocId) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  try {
+    const itemsSnap = await getDocs(collection(db, 'orders', orderDocId, 'items'));
+    const batch = writeBatch(db);
+    itemsSnap.docs.forEach((d) => batch.delete(d.ref));
+    batch.delete(doc(db, 'orders', orderDocId));
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `orders/${orderDocId}`);
+  }
+}
