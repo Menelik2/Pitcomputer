@@ -13,8 +13,10 @@ import { t } from './data/i18n.js';
 import { PitoryEngine } from './three/engine.js';
 import {
   createLabelUpdater,
+  renderMobileMenu,
   renderSupportModal,
   renderTopBar,
+  renderWalkPad,
   renderZoneDock,
   showToast,
 } from './ui/hud.js';
@@ -142,10 +144,15 @@ const labelsLayer = document.getElementById('labels-layer');
 const topbarEl = document.getElementById('topbar');
 const hintBarEl = document.getElementById('hint-bar');
 const dockEl = document.getElementById('zone-dock');
+const walkPadEl = document.getElementById('walk-pad');
 const inspectorEl = document.getElementById('inspector-panel');
 const cartEl = document.getElementById('cart-host');
+const mobileMenuEl = document.getElementById('mobile-menu-host');
 const modalEl = document.getElementById('modal-host');
 const loaderEl = document.getElementById('loader');
+
+const isTouchDevice = () =>
+  window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 860;
 
 const updateLabels = createLabelUpdater(labelsLayer, () => state, (productId) => {
   actions.inspectIn3D(productId);
@@ -157,7 +164,9 @@ const engine = new PitoryEngine(canvas, {
       state.walkMode = false;
       engine.setWalkMode(false);
     }
+    state.mobileMenuOpen = false;
     state.selectedProductId = id;
+    state.inspectorSheetMode = 'default';
     renderAll();
   },
   onHoverProduct: () => {},
@@ -189,14 +198,36 @@ function renderTop() {
   );
 }
 
+function renderMenu() {
+  renderMobileMenu(
+    mobileMenuEl,
+    {
+      ...state,
+      isAdmin: isAdminUser(state.user),
+      compareCount: state.compareIds.length,
+      ordersCount: state.orders.length,
+    },
+    actions
+  );
+}
+
+function renderWalk() {
+  renderWalkPad(walkPadEl, state, engine);
+}
+
 function renderDockAndHint() {
   renderZoneDock(dockEl, state, actions);
-  hintBarEl.textContent = state.walkMode ? t(state.lang, 'walkHint') : t(state.lang, 'hint');
+  const touch = isTouchDevice();
+  hintBarEl.textContent = state.walkMode
+    ? t(state.lang, touch ? 'walkTouchHint' : 'walkHint')
+    : t(state.lang, touch ? 'touchHint' : 'hint');
+  renderWalk();
 }
 
 function renderModal() {
   if (!state.modalType) {
     modalEl.classList.remove('open');
+    renderWalk();
     return;
   }
   if (state.modalType === 'catalog') renderCatalogModal(modalEl, state, actions);
@@ -207,6 +238,7 @@ function renderModal() {
   if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
   if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
   if (state.modalType === 'support') renderSupportModal(modalEl, state, actions.closeModal);
+  renderWalk();
 }
 
 function renderAll() {
@@ -214,6 +246,7 @@ function renderAll() {
   renderDockAndHint();
   renderInspector(inspectorEl, state, engine, actions);
   renderCartDrawer(cartEl, state, actions);
+  renderMenu();
   renderModal();
 }
 
@@ -221,6 +254,8 @@ const actions = {
   goToZone(zoneId) {
     state.activeZone = zoneId;
     state.selectedProductId = null;
+    state.inspectorSheetMode = 'default';
+    state.mobileMenuOpen = false;
     state.modalType = null;
     if (state.walkMode) {
       state.walkMode = false;
@@ -232,6 +267,8 @@ const actions = {
   inspectIn3D(productId) {
     state.modalType = null;
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
+    state.inspectorSheetMode = 'default';
     if (state.walkMode) {
       state.walkMode = false;
       engine.setWalkMode(false);
@@ -242,8 +279,16 @@ const actions = {
   },
   closeInspector() {
     state.selectedProductId = null;
+    state.inspectorSheetMode = 'default';
     engine.clearSelection();
     engine.goToZone(state.activeZone || 'overview');
+    renderInspector(inspectorEl, state, engine, actions);
+    renderWalk();
+  },
+  toggleInspectorSheet() {
+    const order = ['default', 'expanded', 'collapsed'];
+    const cur = state.inspectorSheetMode || 'default';
+    state.inspectorSheetMode = order[(order.indexOf(cur) + 1) % order.length];
     renderInspector(inspectorEl, state, engine, actions);
   },
   selectColor(productId, colorId) {
@@ -413,57 +458,88 @@ const actions = {
     persistCart();
     renderCartDrawer(cartEl, state, actions);
   },
+  openMobileMenu() {
+    state.cartOpen = false;
+    state.mobileMenuOpen = true;
+    renderCartDrawer(cartEl, state, actions);
+    renderMenu();
+    renderWalk();
+  },
+  closeMobileMenu() {
+    state.mobileMenuOpen = false;
+    renderMenu();
+    renderWalk();
+  },
   openCart() {
     state.modalType = null;
+    state.mobileMenuOpen = false;
     state.cartOpen = true;
+    renderMenu();
     renderModal();
     renderCartDrawer(cartEl, state, actions);
   },
   closeCart() {
     state.cartOpen = false;
     renderCartDrawer(cartEl, state, actions);
+    renderWalk();
   },
   openCatalog() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'catalog';
+    renderMenu();
     renderCartDrawer(cartEl, state, actions);
     renderModal();
   },
   openProductInfo(productId) {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.detailProductId = productId;
     state.modalType = 'product';
+    renderMenu();
     renderCartDrawer(cartEl, state, actions);
     renderModal();
   },
   openBundle() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'bundle';
+    renderMenu();
     renderModal();
   },
   openCompare() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'compare';
+    renderMenu();
     renderModal();
   },
   openOrders() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'orders';
+    renderMenu();
     renderModal();
   },
   openAdmin() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'admin';
+    renderMenu();
     renderCartDrawer(cartEl, state, actions);
     renderModal();
   },
   openSupport() {
+    state.mobileMenuOpen = false;
     state.modalType = 'support';
+    renderMenu();
     renderModal();
   },
   openCheckout() {
     state.cartOpen = false;
+    state.mobileMenuOpen = false;
     state.modalType = 'checkout';
+    renderMenu();
     renderCartDrawer(cartEl, state, actions);
     renderModal();
   },
@@ -471,6 +547,7 @@ const actions = {
     if (state.modalType === 'admin') resetAdminUi();
     state.modalType = null;
     modalEl.classList.remove('open');
+    renderWalk();
   },
   updateCatalogState(patch, rerender = true) {
     Object.assign(state, patch);
@@ -544,9 +621,17 @@ const actions = {
   },
   toggleWalk() {
     state.walkMode = !state.walkMode;
+    if (state.walkMode && state.selectedProductId) {
+      state.selectedProductId = null;
+      engine.clearSelection();
+      renderInspector(inspectorEl, state, engine, actions);
+    }
     engine.setWalkMode(state.walkMode);
     renderDockAndHint();
-    showToast(state.walkMode ? 'Walk Mode: WASD / Arrows to explore' : 'Orbit Mode enabled');
+    const touch = isTouchDevice();
+    showToast(state.walkMode
+      ? (touch ? 'Walk Mode: Hold arrow buttons to walk' : 'Walk Mode: WASD / Arrows to explore')
+      : 'Orbit Mode enabled');
   },
   cycleLighting() {
     const order = ['daylight', 'studio', 'evening'];
@@ -582,6 +667,7 @@ subscribeUserData({
   onOrders: (orders) => {
     state.orders = orders;
     renderTop();
+    if (state.mobileMenuOpen) renderMenu();
     if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
   },
   onAllOrders: (allOrders) => {
@@ -616,6 +702,7 @@ subscribeUserData({
   onAuthChange: (user) => {
     state.user = user;
     renderTop();
+    if (state.mobileMenuOpen) renderMenu();
     if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
     if (state.modalType === 'admin' && !isAdminEditing()) renderAdminModal(modalEl, state, actions);
     if (state.modalType === 'checkout') renderCheckoutModal(modalEl, state, actions);
@@ -630,12 +717,13 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (state.modalType) actions.closeModal();
+    else if (state.mobileMenuOpen) actions.closeMobileMenu();
     else if (state.cartOpen) actions.closeCart();
     else if (state.selectedProductId) actions.closeInspector();
     return;
   }
-  // Ignore single-key navigation shortcuts while modals or cart drawer are open
-  if (state.modalType || state.cartOpen) return;
+  // Ignore single-key navigation shortcuts while modals, menu, or cart drawer are open
+  if (state.modalType || state.cartOpen || state.mobileMenuOpen) return;
 
   if (e.key === '/') {
     e.preventDefault();

@@ -62,6 +62,12 @@ export const I18N = {
     bundleDesc: 'Pair a computer with a printer, networking, or accessory and unlock an automatic 5% discount.',
     addBundle: 'Add Bundle & Save 5%',
     support: 'Showroom Info',
+    menu: 'Menu',
+    walkTouchHint: 'Hold arrows to walk · Drag to look · Tap any 3D device',
+    touchHint: 'Drag to orbit · Pinch to zoom · Tap any 3D device',
+    swipeCompare: 'Swipe sideways to compare all devices →',
+    expand: 'Expand',
+    minimize: 'Minimize',
   },
   am: {
     brandSub: 'ባህር ዳር · የ3D ማሳያ',
@@ -124,6 +130,12 @@ export const I18N = {
     bundleDesc: 'ኮምፒውተር ከፕሪንተር፣ ኔትወርክ ወይም አክሰሰሪ ጋር በማጣመር የ5% ቅናሽ ያግኙ።',
     addBundle: 'ጥቅሉን ጨምርና 5% ቆጥብ',
     support: 'የማሳያ መረጃ',
+    menu: 'ምናሌ',
+    walkTouchHint: 'ለመራመድ ቀስቶችን ይያዙ · ለማየት ይጎትቱ · እቃ ይጫኑ',
+    touchHint: 'ለማዞር ይጎትቱ · ለማቅረብ በሁለት ጣት ያስፉ · እቃ ይጫኑ',
+    swipeCompare: 'ሁሉንም ለማወዳደር ወደ ጎን ያንሸራትቱ →',
+    expand: 'አስፋ',
+    minimize: 'አሳንስ',
   },
 };
 

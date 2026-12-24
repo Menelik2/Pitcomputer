@@ -55,8 +55,16 @@ export function renderInspector(container, state, engine, actions) {
     wifiPulse: f.wifiActive !== false ? 'Signal: On' : 'Signal: Off',
   };
 
+  const sheetMode = state.inspectorSheetMode || 'default';
+  container.classList.toggle('sheet-expanded', sheetMode === 'expanded');
+  container.classList.toggle('sheet-collapsed', sheetMode === 'collapsed');
+
   container.innerHTML = `
     <div class="inspector-inner">
+      <button type="button" class="inspector-grab-bar mobile-only" id="insp-toggle-sheet" aria-label="${sheetMode === 'expanded' ? t(lang, 'minimize') : t(lang, 'expand')}">
+        <span class="grab-pill"></span>
+        <span class="grab-label">${sheetMode === 'expanded' ? ICONS.chevronDown : ICONS.chevronUp} ${sheetMode === 'expanded' ? t(lang, 'minimize') : sheetMode === 'collapsed' ? t(lang, 'expand') : `${t(lang, 'specs')} & ${t(lang, 'expand')}`}</span>
+      </button>
       <div class="inspector-head">
         <div>
           <span class="sku-line">${escapeHtml(product.brand)} · ${escapeHtml(product.sku)}${product.badge ? ` · <strong>${escapeHtml(product.badge)}</strong>` : ''}</span>
@@ -198,6 +206,12 @@ export function renderInspector(container, state, engine, actions) {
   container.classList.add('open');
 
   container.querySelector('#insp-close').addEventListener('click', actions.closeInspector);
+  const toggleSheetBtn = container.querySelector('#insp-toggle-sheet');
+  if (toggleSheetBtn) {
+    toggleSheetBtn.addEventListener('click', () => {
+      actions.toggleInspectorSheet?.();
+    });
+  }
   container.querySelector('#btn-3d-turntable').addEventListener('click', (e) => {
     const next = !engine.turntable;
     engine.setTurntable(next);

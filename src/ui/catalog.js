@@ -410,7 +410,8 @@ export function renderCompareModal(modal, state, actions) {
               <button class="btn-primary" id="cmp-browse">Browse Catalog</button>
             </div>
           ` : `
-            <div class="compare-grid" style="grid-template-columns: repeat(${items.length}, minmax(200px, 1fr))">
+            ${items.length > 1 ? `<p class="compare-swipe-hint mobile-only">${t(state.lang, 'swipeCompare')}</p>` : ''}
+            <div class="compare-grid" style="grid-template-columns: repeat(${items.length}, minmax(220px, 1fr))">
               ${items.map((p) => {
                 const { unitPrice } = getSelectedVariant(p, state);
                 const stock = getTotalStock(p);

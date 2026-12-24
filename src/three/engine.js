@@ -18,18 +18,25 @@ export class PitoryEngine {
     this._rafId = null;
     this._disposed = false;
 
+    const getViewportSize = () => ({
+      w: Math.max(window.visualViewport?.width || window.innerWidth, 1),
+      h: Math.max(window.visualViewport?.height || window.innerHeight, 1),
+    });
+    const isCoarsePointer = () => window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 860;
+    const { w: initW, h: initH } = getViewportSize();
+
     const getResponsiveFov = () => {
-      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      const aspect = initW / initH;
       return aspect < 0.75 ? 64 : aspect < 1.1 ? 56 : 50;
     };
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(getResponsiveFov(), window.innerWidth / window.innerHeight, 0.12, 100);
+    this.camera = new THREE.PerspectiveCamera(getResponsiveFov(), initW / initH, 0.12, 100);
     this.camera.position.set(...ZONES[0].camPos);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setSize(initW, initH);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarsePointer() ? 1.5 : 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -47,6 +54,12 @@ export class PitoryEngine {
     this.controls.dampingFactor = 0.065;
     this.controls.enablePan = false;
     this.controls.screenSpacePanning = false;
+    this.controls.rotateSpeed = isCoarsePointer() ? 0.72 : 1.0;
+    this.controls.zoomSpeed = isCoarsePointer() ? 0.85 : 1.0;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
     this.controls.maxPolarAngle = Math.PI * 0.475;
     this.controls.minPolarAngle = 0.55;
     this.controls.minDistance = 1.45;
@@ -86,6 +99,8 @@ export class PitoryEngine {
     this.turntable = false;
     this.walkMode = false;
     this.keys = new Set();
+    this.virtualMove = { forward: 0, right: 0 };
+    this._resizeTimer = null;
     this.clock = new THREE.Clock();
     this.activePointers = new Map();
     this.multiTouchGesture = false;
@@ -100,6 +115,8 @@ export class PitoryEngine {
 
   _bindEvents() {
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', this._onOrientationChange);
+    window.visualViewport?.addEventListener('resize', this._onResize);
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
@@ -113,14 +130,22 @@ export class PitoryEngine {
     });
   }
 
+  _onOrientationChange = () => {
+    clearTimeout(this._resizeTimer);
+    this._resizeTimer = setTimeout(this._onResize, 120);
+  };
+
   _onResize = () => {
-    const w = window.innerWidth;
-    const h = Math.max(window.innerHeight, 1);
+    const w = Math.max(window.visualViewport?.width || window.innerWidth, 1);
+    const h = Math.max(window.visualViewport?.height || window.innerHeight, 1);
     const aspect = w / h;
+    const coarse = window.matchMedia?.('(pointer: coarse)')?.matches || w <= 860;
     this.camera.fov = aspect < 0.75 ? 64 : aspect < 1.1 ? 56 : 50;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.controls.rotateSpeed = coarse ? 0.72 : 1.0;
+    this.controls.zoomSpeed = coarse ? 0.85 : 1.0;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.75));
     this.renderer.setSize(w, h);
   };
 
@@ -161,6 +186,8 @@ export class PitoryEngine {
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.activePointers.size > 1) {
       this.multiTouchGesture = true;
+      this.camGoal = null;
+      this.targetGoal = null;
     }
     if (!this.hoveredId) this.canvas.style.cursor = 'grabbing';
   };
@@ -213,10 +240,16 @@ export class PitoryEngine {
     const p = entry.product;
     const worldPos = entry.group.position.clone();
     const rotY = entry.group.rotation.y;
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = Math.max(window.visualViewport?.height || window.innerHeight, 1);
+    const isMobileSheet = vw <= 640 && vh > vw * 0.85;
     const offset = new THREE.Vector3(...(p.inspectOffset || [1.8, 1.25, 2.2]));
-    if (offset.length() < 1.65) offset.normalize().multiplyScalar(1.65);
+    const minDist = isMobileSheet ? 2.15 : 1.65;
+    if (offset.length() < minDist) offset.normalize().multiplyScalar(minDist);
+    if (isMobileSheet) offset.multiplyScalar(1.18);
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-    this.targetGoal = worldPos.clone().add(new THREE.Vector3(0, 0.34, 0));
+    // On mobile portrait, shift look target downward so the 3D device sits cleanly above the bottom Inspector sheet
+    this.targetGoal = worldPos.clone().add(new THREE.Vector3(0, isMobileSheet ? -0.35 : 0.34, 0));
     this.camGoal = worldPos.clone().add(offset);
     this.camGoal.x = THREE.MathUtils.clamp(this.camGoal.x, -11.0, 11.0);
     this.camGoal.y = THREE.MathUtils.clamp(this.camGoal.y, 1.15, 5.8);
@@ -235,7 +268,10 @@ export class PitoryEngine {
 
   setWalkMode(enabled) {
     this.walkMode = enabled;
-    if (enabled) {
+    if (!enabled) {
+      this.virtualMove.forward = 0;
+      this.virtualMove.right = 0;
+    } else {
       const forward = new THREE.Vector3();
       this.camera.getWorldDirection(forward);
       forward.y = 0;
@@ -244,6 +280,11 @@ export class PitoryEngine {
       this.controls.target.copy(this.camera.position).add(forward.multiplyScalar(3.5));
       this.controls.target.y = 1.65;
     }
+  }
+
+  setVirtualMove(forward = 0, right = 0) {
+    this.virtualMove.forward = THREE.MathUtils.clamp(Number(forward) || 0, -1, 1);
+    this.virtualMove.right = THREE.MathUtils.clamp(Number(right) || 0, -1, 1);
   }
 
   setTurntable(enabled) {
@@ -409,6 +450,8 @@ export class PitoryEngine {
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) move.sub(forward);
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) move.add(right);
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(right);
+      if (this.virtualMove.forward !== 0) move.addScaledVector(forward, this.virtualMove.forward);
+      if (this.virtualMove.right !== 0) move.addScaledVector(right, this.virtualMove.right);
       if (move.lengthSq() > 0) {
         this.camGoal = null;
         this.targetGoal = null;
@@ -449,8 +492,8 @@ export class PitoryEngine {
 
     // Animate products
     const labels = [];
-    const halfW = window.innerWidth / 2;
-    const halfH = window.innerHeight / 2;
+    const halfW = (this.canvas.clientWidth || window.visualViewport?.width || window.innerWidth) / 2;
+    const halfH = (this.canvas.clientHeight || window.visualViewport?.height || window.innerHeight) / 2;
     const proj = new THREE.Vector3();
 
     this.entries.forEach((entry, id) => {
@@ -530,7 +573,10 @@ export class PitoryEngine {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;
     }
+    clearTimeout(this._resizeTimer);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('orientationchange', this._onOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     this.canvas.removeEventListener('pointermove', this._onPointerMove);

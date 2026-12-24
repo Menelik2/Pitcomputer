@@ -20,6 +20,13 @@ export const ICONS = {
   trash: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>`,
   user: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>`,
   shield: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z"/></svg>`,
+  menu: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`,
+  chevronUp: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>`,
+  chevronDown: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+  arrowUp: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>`,
+  arrowDown: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+  arrowLeft: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+  arrowRight: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
 };
 
 export function escapeHtml(value) {
@@ -72,6 +79,7 @@ export const PITORY_LOGO_SVG = (size = 36) => `
 export function renderTopBar(container, state, actions) {
   const { lang, currency, cartCount, compareCount, ordersCount, isAdmin } = state;
   const userLabel = state.user ? escapeHtml(state.user.displayName?.split(' ')[0] || 'Account') : 'Sign in';
+  const mobileBadge = compareCount + (ordersCount > 0 ? 1 : 0);
   container.innerHTML = `
     <div class="topbar-brand" role="button" tabindex="0" id="btn-brand-home" title="Return to Showroom Overview">
       <div class="brand-mark-svg">
@@ -87,10 +95,10 @@ export function renderTopBar(container, state, actions) {
       <button class="pill-btn" id="btn-open-catalog" title="${t(lang, 'catalog')} (/)">
         ${ICONS.grid}<span class="hide-xs">${t(lang, 'catalog')}</span>
       </button>
-      <button class="pill-btn hide-sm" id="btn-open-bundle" title="${t(lang, 'bundle')}">
+      <button class="pill-btn hide-md" id="btn-open-bundle" title="${t(lang, 'bundle')}">
         ${ICONS.layers}<span>${t(lang, 'bundle')}</span>
       </button>
-      <button class="pill-btn hide-sm" id="btn-open-compare" title="${t(lang, 'compare')}">
+      <button class="pill-btn hide-md" id="btn-open-compare" title="${t(lang, 'compare')}">
         ${ICONS.scale}<span>${t(lang, 'compare')}</span>
         ${compareCount > 0 ? `<em class="badge">${compareCount}</em>` : ''}
       </button>
@@ -105,20 +113,24 @@ export function renderTopBar(container, state, actions) {
         ${ICONS.info}
       </button>
 
-      <div class="divider-v hide-sm"></div>
+      <div class="divider-v hide-md"></div>
 
-      <button class="pill-btn compact" id="btn-toggle-currency" title="Switch currency ETB / USD">
+      <button class="pill-btn compact hide-md" id="btn-toggle-currency" title="Switch currency ETB / USD">
         ${currency}
       </button>
-      <button class="pill-btn compact" id="btn-toggle-lang" title="Switch English / Amharic">
+      <button class="pill-btn compact hide-md" id="btn-toggle-lang" title="Switch English / Amharic">
         ${lang === 'en' ? 'አማ' : 'EN'}
       </button>
-      <button class="pill-btn compact" id="btn-auth" title="${state.user ? `Signed in as ${escapeHtml(state.user.email || '')} — tap to sign out` : 'Sign in with Google'}">
-        ${ICONS.user}<span class="hide-sm">${userLabel}</span>
+      <button class="pill-btn compact hide-md" id="btn-auth" title="${state.user ? `Signed in as ${escapeHtml(state.user.email || '')} — tap to sign out` : 'Sign in with Google'}">
+        ${ICONS.user}<span>${userLabel}</span>
       </button>
-      <button class="pill-btn primary-pill" id="btn-open-cart">
+      <button class="pill-btn primary-pill" id="btn-open-cart" aria-label="${t(lang, 'cart')}">
         ${ICONS.cart}<span class="hide-xs">${t(lang, 'cart')}</span>
         <em class="badge light" id="cart-badge">${cartCount}</em>
+      </button>
+      <button class="pill-btn compact mobile-only menu-btn" id="btn-open-menu" aria-label="${t(lang, 'menu')}" title="${t(lang, 'menu')}">
+        ${ICONS.menu}
+        ${mobileBadge > 0 ? `<span class="menu-dot" aria-hidden="true"></span>` : ''}
       </button>
     </div>
   `;
@@ -141,6 +153,7 @@ export function renderTopBar(container, state, actions) {
   container.querySelector('#btn-toggle-lang').addEventListener('click', actions.toggleLang);
   container.querySelector('#btn-auth').addEventListener('click', actions.toggleAuth);
   container.querySelector('#btn-open-cart').addEventListener('click', actions.openCart);
+  container.querySelector('#btn-open-menu').addEventListener('click', actions.openMobileMenu);
 }
 
 export function renderZoneDock(container, state, actions) {
@@ -162,10 +175,10 @@ export function renderZoneDock(container, state, actions) {
       `).join('')}
     </div>
     <div class="dock-controls">
-      <button class="dock-tool ${walkMode ? 'active' : ''}" id="btn-walk-mode" title="Toggle Walkthrough Mode (WASD)">
+      <button class="dock-tool ${walkMode ? 'active' : ''}" id="btn-walk-mode" title="Toggle Walkthrough Mode" aria-label="${walkMode ? t(lang, 'orbitMode') : t(lang, 'walkMode')}">
         ${ICONS.walk}<span class="hide-sm">${walkMode ? t(lang, 'orbitMode') : t(lang, 'walkMode')}</span>
       </button>
-      <button class="dock-tool" id="btn-cycle-lighting" title="Cycle Lighting Preset">
+      <button class="dock-tool" id="btn-cycle-lighting" title="Cycle Lighting Preset" aria-label="${lightLabel}">
         ${lightIcon}<span class="hide-sm">${lightLabel}</span>
       </button>
     </div>
@@ -176,6 +189,17 @@ export function renderZoneDock(container, state, actions) {
   });
   container.querySelector('#btn-walk-mode').addEventListener('click', actions.toggleWalk);
   container.querySelector('#btn-cycle-lighting').addEventListener('click', actions.cycleLighting);
+
+  const activePill = container.querySelector('.dock-btn.active');
+  if (activePill && activePill.scrollIntoView) {
+    requestAnimationFrame(() => {
+      try {
+        activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      } catch {
+        // Ignore on older browsers
+      }
+    });
+  }
 }
 
 export function createLabelUpdater(layer, getState, onClickProduct) {
@@ -206,6 +230,10 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
       return;
     }
 
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const isMobile = vw <= 640;
+
     // Prioritize selected/hovered/featured, then current active zone, then nearest; suppress screen-space collisions
     const sorted = [...labels].sort((a, b) => {
       if (a.active !== b.active) return a.active ? -1 : 1;
@@ -219,16 +247,23 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
     });
 
     const placedBoxes = [];
-    const maxW = window.innerWidth - 96;
+    const padX = isMobile ? 48 : 84;
+    const topSafe = isMobile ? 64 : 76;
+    const bottomSafe = isMobile
+      ? (selectedProductId ? Math.round(vh * 0.56) : 88)
+      : 92;
+    const maxW = vw - padX;
+    const boxHalfW = isMobile ? 66 : 95;
+    const boxH = isMobile ? 30 : 34;
 
     sorted.forEach(({ id, x, y, active, featured }) => {
       // Hide unrelated clutter when inspecting a product closely
       if (selectedProductId && !active) return;
-      // Keep tags clear of top nav bar and bottom dock
-      if (y < 76 || y > window.innerHeight - 92 || x < 84 || x > maxW) return;
+      // Keep tags clear of top nav bar, bottom dock, and mobile Inspector sheet
+      if (y < topSafe || y > vh - bottomSafe || x < padX || x > maxW) return;
 
       // Simple collision check so background labels never stack on each other
-      const box = { l: x - 95, r: x + 95, t: y - 34, b: y + 4 };
+      const box = { l: x - boxHalfW, r: x + boxHalfW, t: y - boxH, b: y + 4 };
       const collides = !active && placedBoxes.some((o) =>
         !(box.r < o.l || box.l > o.r || box.b < o.t || box.t > o.b)
       );
@@ -351,4 +386,147 @@ export function renderSupportModal(modal, state, onClose) {
   modal.querySelector('#support-backdrop').addEventListener('click', (e) => {
     if (e.target.id === 'support-backdrop') onClose();
   });
+}
+
+export function renderMobileMenu(container, state, actions) {
+  if (!state.mobileMenuOpen) {
+    container.classList.remove('open');
+    container.innerHTML = '';
+    return;
+  }
+  const { lang, currency, compareCount, ordersCount, isAdmin, user } = state;
+  const userTitle = user
+    ? escapeHtml(user.displayName || user.email || 'Account')
+    : 'Sign in with Google';
+  const userSub = user ? escapeHtml(user.email || 'Signed in · Tap to sign out') : 'Sync wishlist, orders & admin access';
+
+  container.innerHTML = `
+    <div class="modal-backdrop mobile-menu-backdrop" id="mmenu-backdrop">
+      <div class="mobile-menu-sheet" role="dialog" aria-modal="true" aria-label="${t(lang, 'menu')}">
+        <div class="modal-head">
+          <div>
+            <h2>${t(lang, 'menu')}</h2>
+            <p class="muted">${STORE_INFO.name} · ${lang === 'am' ? 'ባህር ዳር' : 'Bahir Dar'}</p>
+          </div>
+          <button class="icon-btn" id="mmenu-close" aria-label="Close menu">${ICONS.close}</button>
+        </div>
+
+        <div class="mobile-menu-body">
+          <div class="mmenu-grid">
+            <button class="mmenu-tile" id="mmenu-catalog">
+              ${ICONS.grid}
+              <span>${t(lang, 'catalog')}</span>
+            </button>
+            <button class="mmenu-tile" id="mmenu-bundle">
+              ${ICONS.layers}
+              <span>${t(lang, 'bundle')}</span>
+            </button>
+            <button class="mmenu-tile" id="mmenu-compare">
+              ${ICONS.scale}
+              <span>${t(lang, 'compare')}${compareCount > 0 ? ` (${compareCount})` : ''}</span>
+            </button>
+            <button class="mmenu-tile" id="mmenu-orders">
+              ${ICONS.receipt}
+              <span>${t(lang, 'orders')}${ordersCount > 0 ? ` (${ordersCount})` : ''}</span>
+            </button>
+          </div>
+
+          <div class="mmenu-list">
+            <button class="mmenu-row ${isAdmin ? 'highlight' : ''}" id="mmenu-admin">
+              <span class="mmenu-row-left">${ICONS.shield}<strong>Admin Dashboard</strong></span>
+              <span class="muted">${isAdmin ? 'Owner' : 'Manage'}</span>
+            </button>
+            <button class="mmenu-row" id="mmenu-support">
+              <span class="mmenu-row-left">${ICONS.info}<span>${t(lang, 'support')}</span></span>
+              <span class="muted">Bahir Dar</span>
+            </button>
+            <button class="mmenu-row" id="mmenu-currency">
+              <span class="mmenu-row-left"><strong>${currency}</strong><span>Currency (ETB / USD)</span></span>
+              <span class="chip-inline">Switch</span>
+            </button>
+            <button class="mmenu-row" id="mmenu-lang">
+              <span class="mmenu-row-left"><strong>${lang === 'en' ? 'EN' : 'አማ'}</strong><span>Language (English / አማርኛ)</span></span>
+              <span class="chip-inline">${lang === 'en' ? 'አማ' : 'EN'}</span>
+            </button>
+            <button class="mmenu-row" id="mmenu-auth">
+              <span class="mmenu-row-left">
+                ${ICONS.user}
+                <span class="mmenu-auth-text">
+                  <strong>${userTitle}</strong>
+                  <small class="muted">${userSub}</small>
+                </span>
+              </span>
+              <span class="chip-inline">${user ? 'Sign out' : 'Sign in'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.classList.add('open');
+
+  const close = () => actions.closeMobileMenu();
+  container.querySelector('#mmenu-close').addEventListener('click', close);
+  container.querySelector('#mmenu-backdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'mmenu-backdrop') close();
+  });
+  container.querySelector('#mmenu-catalog').addEventListener('click', () => { close(); actions.openCatalog(); });
+  container.querySelector('#mmenu-bundle').addEventListener('click', () => { close(); actions.openBundle(); });
+  container.querySelector('#mmenu-compare').addEventListener('click', () => { close(); actions.openCompare(); });
+  container.querySelector('#mmenu-orders').addEventListener('click', () => { close(); actions.openOrders(); });
+  container.querySelector('#mmenu-admin').addEventListener('click', () => { close(); actions.openAdmin(); });
+  container.querySelector('#mmenu-support').addEventListener('click', () => { close(); actions.openSupport(); });
+  container.querySelector('#mmenu-currency').addEventListener('click', () => {
+    actions.toggleCurrency();
+  });
+  container.querySelector('#mmenu-lang').addEventListener('click', () => {
+    actions.toggleLang();
+  });
+  container.querySelector('#mmenu-auth').addEventListener('click', () => {
+    close();
+    actions.toggleAuth();
+  });
+}
+
+export function renderWalkPad(container, state, engine) {
+  const show = !!state.walkMode && !state.selectedProductId && !state.modalType && !state.cartOpen && !state.mobileMenuOpen;
+  if (!show) {
+    container.classList.remove('open');
+    container.innerHTML = '';
+    delete container.dataset.mounted;
+    engine.setVirtualMove(0, 0);
+    return;
+  }
+
+  if (!container.dataset.mounted) {
+    container.innerHTML = `
+      <div class="dpad-grid" role="group" aria-label="Touch walk movement">
+        <button type="button" class="dpad-btn up" data-fwd="1" data-rt="0" aria-label="Walk forward">${ICONS.arrowUp}</button>
+        <button type="button" class="dpad-btn left" data-fwd="0" data-rt="-1" aria-label="Walk left">${ICONS.arrowLeft}</button>
+        <button type="button" class="dpad-btn right" data-fwd="0" data-rt="1" aria-label="Walk right">${ICONS.arrowRight}</button>
+        <button type="button" class="dpad-btn down" data-fwd="-1" data-rt="0" aria-label="Walk backward">${ICONS.arrowDown}</button>
+      </div>
+    `;
+    container.dataset.mounted = '1';
+
+    container.querySelectorAll('.dpad-btn').forEach((btn) => {
+      const fwd = Number(btn.dataset.fwd) || 0;
+      const rt = Number(btn.dataset.rt) || 0;
+      const start = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        engine.setVirtualMove(fwd, rt);
+      };
+      const stop = () => {
+        btn.classList.remove('pressed');
+        engine.setVirtualMove(0, 0);
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', stop);
+      btn.addEventListener('pointercancel', stop);
+      btn.addEventListener('pointerleave', stop);
+    });
+  }
+  container.classList.add('open');
 }
