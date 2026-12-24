@@ -30,13 +30,15 @@ import {
   renderOrdersModal,
   renderReceiptModal,
 } from './ui/cart.js';
-import { renderAdminModal } from './ui/admin.js';
+import { isAdminEditing, renderAdminModal, resetAdminUi } from './ui/admin.js';
 import {
   createProductInCloud,
   deleteOrderFromCloud,
   deleteProductInCloud,
+  ensureSignedIn,
   fetchOrderItems,
   isAdminUser,
+  restockProductBranchInCloud,
   saveOrderToCloud,
   saveWishlistToCloud,
   seedCatalogToCloud,
@@ -57,12 +59,30 @@ function loadUiPrefs() {
   }
 }
 
+const CART_KEY = 'pitori_cart_v1';
+
+function loadSavedCart() {
+  try {
+    const raw = localStorage.getItem(CART_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return {
+      cart: Array.isArray(parsed.cart) ? parsed.cart.filter((i) => i && i.productId && i.qty > 0 && Number.isFinite(Number(i.unitPrice))) : [],
+      promoCode: typeof parsed.promoCode === 'string' && Object.hasOwn(PROMO_CODES, parsed.promoCode) ? parsed.promoCode : '',
+      deliveryZoneId: DELIVERY_ZONES.some((z) => z.id === parsed.deliveryZoneId) ? parsed.deliveryZoneId : DELIVERY_ZONES[0].id,
+    };
+  } catch {
+    return {};
+  }
+}
+
 const saved = loadUiPrefs();
+const savedCart = loadSavedCart();
 
 const state = {
-  lang: saved.lang || 'en',
-  currency: saved.currency || 'ETB',
-  lighting: saved.lighting || 'daylight',
+  lang: ['en', 'am'].includes(saved.lang) ? saved.lang : 'en',
+  currency: ['ETB', 'USD'].includes(saved.currency) ? saved.currency : 'ETB',
+  lighting: ['daylight', 'studio', 'evening'].includes(saved.lighting) ? saved.lighting : 'daylight',
   activeZone: 'overview',
   walkMode: false,
   selectedProductId: null,
@@ -71,12 +91,12 @@ const state = {
   user: null,
   wishlist: [],
   compareIds: [],
-  cart: [],
+  cart: savedCart.cart || [],
   orders: [],
   adminOrders: [],
   cloudCatalogActive: false,
-  promoCode: '',
-  deliveryZoneId: DELIVERY_ZONES[0].id,
+  promoCode: savedCart.promoCode || '',
+  deliveryZoneId: savedCart.deliveryZoneId || DELIVERY_ZONES[0].id,
   cartOpen: false,
   modalType: null,
   detailProductId: null,
@@ -87,14 +107,33 @@ const state = {
 };
 
 function persistUiPrefs() {
-  localStorage.setItem(
-    UI_PREFS_KEY,
-    JSON.stringify({
-      lang: state.lang,
-      currency: state.currency,
-      lighting: state.lighting,
-    })
-  );
+  try {
+    localStorage.setItem(
+      UI_PREFS_KEY,
+      JSON.stringify({
+        lang: state.lang,
+        currency: state.currency,
+        lighting: state.lighting,
+      })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function persistCart() {
+  try {
+    localStorage.setItem(
+      CART_KEY,
+      JSON.stringify({
+        cart: state.cart,
+        promoCode: state.promoCode,
+        deliveryZoneId: state.deliveryZoneId,
+      })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
 }
 
 const canvas = document.getElementById('scene-canvas');
@@ -113,6 +152,10 @@ const updateLabels = createLabelUpdater(labelsLayer, () => state, (productId) =>
 
 const engine = new PitoryEngine(canvas, {
   onSelectProduct: (id) => {
+    if (state.walkMode) {
+      state.walkMode = false;
+      engine.setWalkMode(false);
+    }
     state.selectedProductId = id;
     renderAll();
   },
@@ -240,6 +283,19 @@ const actions = {
     }
   },
   async toggleWishlist(productId) {
+    if (!state.user) {
+      try {
+        await ensureSignedIn();
+        showToast('Signed in! Tap the heart again once your saved items load.');
+      } catch (err) {
+        if (err?.code === 'auth/popup-blocked') {
+          showToast('Allow pop-ups in Safari/Chrome to sign in and save');
+        } else {
+          showToast('Sign in with Google to save wishlist items');
+        }
+      }
+      return;
+    }
     const next = state.wishlist.includes(productId)
       ? state.wishlist.filter((id) => id !== productId)
       : [...state.wishlist, productId];
@@ -250,12 +306,8 @@ const actions = {
       renderInspector(inspectorEl, state, engine, actions);
       if (state.modalType === 'catalog') renderCatalogModal(modalEl, state, actions);
       if (state.modalType === 'product') renderProductDetailModal(modalEl, state, actions);
-    } catch (err) {
-      if (err?.code === 'auth/popup-blocked') {
-        showToast('Allow pop-ups in Safari/Chrome to sign in and save');
-      } else {
-        showToast('Sign in with Google to save wishlist items');
-      }
+    } catch {
+      showToast('Could not update wishlist right now');
     }
   },
   toggleCompare(productId) {
@@ -274,12 +326,13 @@ const actions = {
     renderInspector(inspectorEl, state, engine, actions);
   },
   addToCart(product, color, option, unitPrice, silent = false) {
-    const totalStock = (Number(product.stock?.bole) || 0) + (Number(product.stock?.piassa) || 0) + (Number(product.stock?.megenagna) || 0);
+    const totalStock = Math.max(0, Number(product.stock?.bole) || 0) + Math.max(0, Number(product.stock?.piassa) || 0) + Math.max(0, Number(product.stock?.megenagna) || 0);
     if (totalStock <= 0) {
       showToast('This item is currently out of stock');
       return;
     }
     const maxStock = Math.max(1, Math.min(100, totalStock));
+    const safeUnitPrice = Math.max(0, Number(unitPrice) || 0);
     const key = `${product.id}|${color.id}|${option.id}`;
     const existing = state.cart.find((i) => i.key === key);
     if (existing) {
@@ -299,10 +352,11 @@ const actions = {
         name: product.name,
         colorName: color.name,
         optionLabel: option.label,
-        unitPrice,
+        unitPrice: safeUnitPrice,
         qty: 1,
       });
     }
+    persistCart();
     renderTop();
     renderCartDrawer(cartEl, state, actions);
     if (!silent) showToast(`${t(state.lang, 'added')}: ${product.name}`, 'success');
@@ -313,7 +367,7 @@ const actions = {
     if (delta > 0) {
       const p = getProductById(item.productId);
       const maxStock = p
-        ? Math.min(100, (Number(p.stock?.bole) || 0) + (Number(p.stock?.piassa) || 0) + (Number(p.stock?.megenagna) || 0))
+        ? Math.min(100, Math.max(0, Number(p.stock?.bole) || 0) + Math.max(0, Number(p.stock?.piassa) || 0) + Math.max(0, Number(p.stock?.megenagna) || 0))
         : 100;
       if (item.qty >= maxStock) {
         showToast(`Maximum available quantity reached (${maxStock})`);
@@ -326,6 +380,7 @@ const actions = {
       if (state.cart.length === 0) state.promoCode = '';
       else if (state.promoCode === 'BUNDLE5' && state.cart.length < 2) state.promoCode = '';
     }
+    persistCart();
     renderTop();
     renderCartDrawer(cartEl, state, actions);
   },
@@ -333,11 +388,13 @@ const actions = {
     state.cart = state.cart.filter((i) => i.key !== key);
     if (state.cart.length === 0) state.promoCode = '';
     else if (state.promoCode === 'BUNDLE5' && state.cart.length < 2) state.promoCode = '';
+    persistCart();
     renderTop();
     renderCartDrawer(cartEl, state, actions);
   },
   setDeliveryZone(zoneId) {
     state.deliveryZoneId = zoneId;
+    persistCart();
     renderCartDrawer(cartEl, state, actions);
   },
   applyPromo(code) {
@@ -346,12 +403,13 @@ const actions = {
       showToast('Promo code cleared');
     } else if (code === 'BUNDLE5' && state.cart.length < 2) {
       showToast('Add at least 2 items to use BUNDLE5');
-    } else if (PROMO_CODES[code]) {
+    } else if (Object.hasOwn(PROMO_CODES, code)) {
       state.promoCode = code;
       showToast(`Promo applied: ${PROMO_CODES[code].label}`, 'success');
     } else {
       showToast('Invalid code — try PITORY10, ADDIS5, or BUNDLE5');
     }
+    persistCart();
     renderCartDrawer(cartEl, state, actions);
   },
   openCart() {
@@ -409,6 +467,7 @@ const actions = {
     renderModal();
   },
   closeModal() {
+    if (state.modalType === 'admin') resetAdminUi();
     state.modalType = null;
     modalEl.classList.remove('open');
   },
@@ -420,6 +479,7 @@ const actions = {
     const savedOrder = await saveOrderToCloud(order);
     state.cart = [];
     state.promoCode = '';
+    persistCart();
     renderTop();
     showToast(`Order ${order.id} confirmed!`, 'success');
     return savedOrder;
@@ -441,6 +501,10 @@ const actions = {
       showToast(`Updated: ${product.name}`, 'success');
     }
   },
+  async adminRestockBranch(productId, branchId = 'bole', delta = 5) {
+    await restockProductBranchInCloud(productId, branchId, delta);
+    showToast(`Added +${delta} units to ${branchId}`, 'success');
+  },
   async adminDeleteProduct(productId) {
     await deleteProductInCloud(productId);
     showToast('Product deleted from catalog & 3D showroom');
@@ -456,8 +520,14 @@ const actions = {
   async adminOpenOrderInvoice(orderDocId) {
     const ord = state.adminOrders.find((o) => o.docId === orderDocId);
     if (!ord) return;
-    const items = await fetchOrderItems(orderDocId);
-    renderReceiptModal(modalEl, { ...ord, items }, state, actions);
+    try {
+      const items = await fetchOrderItems(orderDocId);
+      if (state.modalType === 'admin') {
+        renderReceiptModal(modalEl, { ...ord, items }, state, actions);
+      }
+    } catch {
+      showToast('Could not load order items right now');
+    }
   },
   toggleCurrency() {
     state.currency = state.currency === 'ETB' ? 'USD' : 'ETB';
@@ -486,6 +556,26 @@ const actions = {
   },
 };
 
+function reconcileStateWithCatalog() {
+  const beforeCartLen = state.cart.length;
+  state.cart = state.cart.filter((item) => !!getProductById(item.productId));
+  if (state.cart.length !== beforeCartLen) {
+    if (state.cart.length === 0) state.promoCode = '';
+    else if (state.promoCode === 'BUNDLE5' && state.cart.length < 2) state.promoCode = '';
+    persistCart();
+    showToast('An unavailable item was removed from your cart');
+  }
+  state.compareIds = state.compareIds.filter((id) => !!getProductById(id));
+  if (state.selectedProductId && !getProductById(state.selectedProductId)) {
+    state.selectedProductId = null;
+    engine.clearSelection();
+  }
+  if (state.detailProductId && !getProductById(state.detailProductId)) {
+    state.detailProductId = null;
+    if (state.modalType === 'product') state.modalType = 'catalog';
+  }
+}
+
 // Live Firebase subscriptions gated strictly inside onAuthStateChanged
 subscribeUserData({
   onOrders: (orders) => {
@@ -495,7 +585,7 @@ subscribeUserData({
   },
   onAllOrders: (allOrders) => {
     state.adminOrders = allOrders;
-    if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
+    if (state.modalType === 'admin' && !isAdminEditing()) renderAdminModal(modalEl, state, actions);
   },
   onWishlist: (wishlist) => {
     state.wishlist = wishlist;
@@ -512,13 +602,22 @@ subscribeUserData({
       syncCatalogProducts(DEFAULT_PRODUCTS);
       engine.syncProducts(DEFAULT_PRODUCTS);
     }
-    renderAll();
+    reconcileStateWithCatalog();
+    // Never wipe an active Admin edit form or Checkout form during background sync
+    renderTop();
+    renderDockAndHint();
+    renderInspector(inspectorEl, state, engine, actions);
+    if (state.cartOpen) renderCartDrawer(cartEl, state, actions);
+    if (state.modalType && state.modalType !== 'checkout' && !(state.modalType === 'admin' && isAdminEditing())) {
+      renderModal();
+    }
   },
   onAuthChange: (user) => {
     state.user = user;
     renderTop();
     if (state.modalType === 'orders') renderOrdersModal(modalEl, state, actions);
-    if (state.modalType === 'admin') renderAdminModal(modalEl, state, actions);
+    if (state.modalType === 'admin' && !isAdminEditing()) renderAdminModal(modalEl, state, actions);
+    if (state.modalType === 'checkout') renderCheckoutModal(modalEl, state, actions);
   },
 });
 
@@ -532,7 +631,12 @@ window.addEventListener('keydown', (e) => {
     if (state.modalType) actions.closeModal();
     else if (state.cartOpen) actions.closeCart();
     else if (state.selectedProductId) actions.closeInspector();
-  } else if (e.key === '/') {
+    return;
+  }
+  // Ignore single-key navigation shortcuts while modals or cart drawer are open
+  if (state.modalType || state.cartOpen) return;
+
+  if (e.key === '/') {
     e.preventDefault();
     actions.openCatalog();
     setTimeout(() => modalEl.querySelector('#cat-search')?.focus(), 40);

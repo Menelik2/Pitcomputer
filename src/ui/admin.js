@@ -34,9 +34,26 @@ let ui = {
   imageCleared: false,
   draftPlacement: null, // { tableId, slotId, x, y, z, rotDeg, scale }
   placementTouched: false,
+  confirmSeed: false,
 };
 
-const SAFE_HTTPS_RE = /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/;
+export function resetAdminUi() {
+  ui.editingProduct = null;
+  ui.confirmDeleteId = null;
+  ui.confirmDeleteOrderId = null;
+  ui.confirmSeed = false;
+  ui.error = '';
+  ui.uploadedImageData = null;
+  ui.imageCleared = false;
+  ui.draftPlacement = null;
+  ui.placementTouched = false;
+}
+
+export function isAdminEditing() {
+  return !!ui.editingProduct;
+}
+
+const SAFE_HTTPS_RE = /^https:\/\/[^\s/@:]+(\.[^\s/@:]+)+(:[0-9]{1,5})?([/?#]\S*)?$/;
 const SAFE_DATA_IMG_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 
 function isSafeImgSrc(raw) {
@@ -313,7 +330,7 @@ export function renderAdminModal(modal, state, actions) {
               <span>Upload Photo</span>
               <input type="file" id="af-photo-file" accept="image/*" style="display:none" />
             </label>
-            ${activeImg ? `<img src="${escapeHtml(activeImg)}" alt="Preview" class="adm-thumb-preview" id="adm-photo-preview" />` : `<img src="" alt="Preview" class="adm-thumb-preview" id="adm-photo-preview" style="display:none" />`}
+            ${activeImg ? `<img src="${escapeHtml(activeImg)}" alt="Preview" class="adm-thumb-preview" id="adm-photo-preview" referrerpolicy="no-referrer" />` : `<img src="" alt="Preview" class="adm-thumb-preview" id="adm-photo-preview" style="display:none" referrerpolicy="no-referrer" />`}
             <button type="button" class="btn-outline sm" id="af-clear-photo" style="${activeImg ? '' : 'display:none'}">Remove Photo</button>
             <span class="adm-helper" id="adm-photo-status">${ui.uploadedImageData ? `Compressed photo ready (${Math.round(ui.uploadedImageData.length / 1024)} KB) — saved free in database` : 'Upload from iPhone camera/gallery or paste a photo link.'}</span>
           </div>
@@ -382,11 +399,11 @@ export function renderAdminModal(modal, state, actions) {
         <div class="form-row-3">
           <label class="field-block">
             <span>Price (ETB) *</span>
-            <input type="number" id="af-price" required min="0" max="5000000" step="100" value="${Number(p.price || 0)}" />
+            <input type="number" id="af-price" required min="0" max="5000000" step="1" value="${Number(p.price || 0)}" />
           </label>
           <label class="field-block">
             <span>Old Price (optional)</span>
-            <input type="number" id="af-oldprice" min="0" max="10000000" step="100" placeholder="None" value="${p.oldPrice ? Number(p.oldPrice) : ''}" />
+            <input type="number" id="af-oldprice" min="0" max="10000000" step="1" placeholder="None" value="${p.oldPrice ? Number(p.oldPrice) : ''}" />
           </label>
           <label class="field-block">
             <span>Badge (optional)</span>
@@ -471,9 +488,14 @@ export function renderAdminModal(modal, state, actions) {
       <div class="adm-quick-actions">
         <button class="btn-primary" id="adm-quick-new">+ Add Product</button>
         <button class="btn-outline" id="adm-quick-orders">Manage Orders (${adminOrders.length})</button>
-        <button class="btn-outline" id="adm-seed-btn" ${ui.busy ? 'disabled' : ''}>
-          ${cloudCatalogActive ? 'Reset Default 18 Products' : 'Seed 18 Default Products'}
-        </button>
+        ${cloudCatalogActive && ui.confirmSeed ? `
+          <button class="btn-outline" id="adm-seed-cancel" ${ui.busy ? 'disabled' : ''}>Cancel Reset</button>
+          <button class="btn-primary" id="adm-seed-confirm" ${ui.busy ? 'disabled' : ''}>Confirm Reset 18 Defaults</button>
+        ` : `
+          <button class="btn-outline" id="adm-seed-btn" ${ui.busy ? 'disabled' : ''}>
+            ${cloudCatalogActive ? 'Reset Default 18 Products' : 'Seed 18 Default Products'}
+          </button>
+        `}
       </div>
     `;
   };
@@ -811,12 +833,14 @@ export function renderAdminModal(modal, state, actions) {
 
     if (rotSlider) {
       rotSlider.addEventListener('input', () => {
+        ui.placementTouched = true;
         ui.draftPlacement.rotDeg = Math.round(Number(rotSlider.value) || 0);
         if (rotReadout) rotReadout.textContent = `${ui.draftPlacement.rotDeg}°`;
       });
     }
     modal.querySelectorAll('[data-rot-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        ui.placementTouched = true;
         ui.draftPlacement.rotDeg = Number(btn.dataset.rotPreset);
         if (rotSlider) rotSlider.value = String(ui.draftPlacement.rotDeg);
         if (rotReadout) rotReadout.textContent = `${ui.draftPlacement.rotDeg}°`;
@@ -825,6 +849,7 @@ export function renderAdminModal(modal, state, actions) {
 
     if (scaleSlider) {
       scaleSlider.addEventListener('input', () => {
+        ui.placementTouched = true;
         ui.draftPlacement.scale = Math.max(0.5, Math.min(2.0, Number(scaleSlider.value) || 1.0));
         if (scaleReadout) scaleReadout.textContent = `${ui.draftPlacement.scale.toFixed(2)}×`;
       });
@@ -837,7 +862,12 @@ export function renderAdminModal(modal, state, actions) {
     ].forEach(([el, key, lo, hi]) => {
       if (!el) return;
       el.addEventListener('change', () => {
-        const v = Math.max(lo, Math.min(hi, Number(el.value) || 0));
+        const raw = el.value.trim();
+        if (raw === '' || !Number.isFinite(Number(raw))) {
+          el.value = Number(ui.draftPlacement[key]).toFixed(2);
+          return;
+        }
+        const v = Math.max(lo, Math.min(hi, Number(raw)));
         ui.placementTouched = true;
         ui.draftPlacement[key] = Number(v.toFixed(2));
         ui.draftPlacement.slotId = 'custom';
@@ -943,9 +973,12 @@ export function renderAdminModal(modal, state, actions) {
       const modelType = modal.querySelector('#af-model').value;
       const rawModelUrl = modal.querySelector('#af-model-url')?.value.trim() || '';
       const rawImgUrl = modal.querySelector('#af-image-url')?.value.trim() || '';
-      const price = Number(modal.querySelector('#af-price').value);
-      const oldPriceRaw = modal.querySelector('#af-oldprice').value;
-      const oldPrice = oldPriceRaw ? Number(oldPriceRaw) : null;
+      const priceRaw = modal.querySelector('#af-price').value.trim();
+      const price = priceRaw !== '' ? Number(priceRaw) : NaN;
+      const oldPriceRaw = modal.querySelector('#af-oldprice').value.trim();
+      const oldPrice = oldPriceRaw !== '' && Number.isFinite(Number(oldPriceRaw)) && Number(oldPriceRaw) > 0
+        ? Number(oldPriceRaw)
+        : null;
       const badge = modal.querySelector('#af-badge').value.trim() || null;
       const bole = Math.max(0, Math.round(Number(modal.querySelector('#af-bole').value || 0)));
       const piassa = Math.max(0, Math.round(Number(modal.querySelector('#af-piassa').value || 0)));
@@ -955,7 +988,7 @@ export function renderAdminModal(modal, state, actions) {
       const warranty = modal.querySelector('#af-warranty').value.trim();
       const shortDesc = modal.querySelector('#af-desc').value.trim();
 
-      if (id.length < 2 || name.length < 2 || price < 0) {
+      if (id.length < 2 || name.length < 2 || !Number.isFinite(price) || price < 0) {
         ui.error = 'Please enter a valid product name, ID, and non-negative price.';
         renderAdminModal(modal, state, actions);
         return;
@@ -984,15 +1017,21 @@ export function renderAdminModal(modal, state, actions) {
       }
 
       const dp = ui.draftPlacement || {};
-      const finalX = Number.isFinite(Number(posXEl?.value)) ? Math.max(-10.8, Math.min(10.8, Number(posXEl.value))) : Number(dp.x || 0);
-      const finalY = Number.isFinite(Number(posYEl?.value)) ? Math.max(0.2, Math.min(3.5, Number(posYEl.value))) : Number(dp.y || 0.94);
-      const finalZ = Number.isFinite(Number(posZEl?.value)) ? Math.max(-8.6, Math.min(8.6, Number(posZEl.value))) : Number(dp.z || 0);
+      const parseCoord = (el, fallback, lo, hi) => {
+        const raw = el?.value?.trim() ?? '';
+        const n = raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : Number(fallback || 0);
+        return Number(Math.max(lo, Math.min(hi, n)).toFixed(2));
+      };
+      const finalX = parseCoord(posXEl, dp.x, -10.8, 10.8);
+      const finalY = parseCoord(posYEl, dp.y ?? 0.94, 0.2, 3.5);
+      const finalZ = parseCoord(posZEl, dp.z, -8.6, 8.6);
       const finalRotDeg = Number.isFinite(Number(rotSlider?.value)) ? Number(rotSlider.value) : Number(dp.rotDeg || 0);
       const finalScale = Number.isFinite(Number(scaleSlider?.value)) ? Math.max(0.5, Math.min(2.0, Number(scaleSlider.value))) : Number(dp.scale || 1.05);
+      const origRot = Array.isArray(orig?.placement?.rotation) && orig.placement.rotation.length === 3 ? orig.placement.rotation : [0, 0, 0];
 
       const placement = {
-        position: [Number(finalX.toFixed(2)), Number(finalY.toFixed(2)), Number(finalZ.toFixed(2))],
-        rotation: [0, degToRad(finalRotDeg), 0],
+        position: [finalX, finalY, finalZ],
+        rotation: [Number(origRot[0]) || 0, degToRad(finalRotDeg), Number(origRot[2]) || 0],
         scale: Number(finalScale.toFixed(2)),
       };
 
@@ -1035,7 +1074,7 @@ export function renderAdminModal(modal, state, actions) {
         ui.error = err?.message || 'Failed to save product.';
       } finally {
         ui.busy = false;
-        renderAdminModal(modal, state, actions);
+        if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
       }
     });
     return;
@@ -1055,8 +1094,10 @@ export function renderAdminModal(modal, state, actions) {
   if (qOrd) qOrd.addEventListener('click', () => { ui.tab = 'orders'; renderAdminModal(modal, state, actions); });
 
   const runSeed = async () => {
+    if (ui.busy) return;
     ui.busy = true;
     ui.error = '';
+    ui.confirmSeed = false;
     renderAdminModal(modal, state, actions);
     try {
       await actions.adminSeedCatalog(DEFAULT_PRODUCTS);
@@ -1064,11 +1105,24 @@ export function renderAdminModal(modal, state, actions) {
       ui.error = err?.message || 'Failed to seed catalog.';
     } finally {
       ui.busy = false;
-      renderAdminModal(modal, state, actions);
+      if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
     }
   };
   const seedBtn = modal.querySelector('#adm-seed-btn');
-  if (seedBtn) seedBtn.addEventListener('click', runSeed);
+  if (seedBtn) {
+    seedBtn.addEventListener('click', () => {
+      if (cloudCatalogActive) {
+        ui.confirmSeed = true;
+        renderAdminModal(modal, state, actions);
+      } else {
+        runSeed();
+      }
+    });
+  }
+  const seedCancel = modal.querySelector('#adm-seed-cancel');
+  if (seedCancel) seedCancel.addEventListener('click', () => { ui.confirmSeed = false; renderAdminModal(modal, state, actions); });
+  const seedConfirm = modal.querySelector('#adm-seed-confirm');
+  if (seedConfirm) seedConfirm.addEventListener('click', runSeed);
   const seedInline = modal.querySelector('#adm-seed-inline');
   if (seedInline) seedInline.addEventListener('click', runSeed);
 
@@ -1121,7 +1175,9 @@ export function renderAdminModal(modal, state, actions) {
   });
   modal.querySelectorAll('[data-adm-confirm-del]').forEach((b) => {
     b.addEventListener('click', async () => {
+      if (ui.busy) return;
       ui.busy = true;
+      b.disabled = true;
       try {
         await actions.adminDeleteProduct(b.dataset.admConfirmDel);
         ui.confirmDeleteId = null;
@@ -1129,28 +1185,33 @@ export function renderAdminModal(modal, state, actions) {
         ui.error = err?.message || 'Delete failed.';
       } finally {
         ui.busy = false;
-        renderAdminModal(modal, state, actions);
+        if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
       }
     });
   });
 
-  // Low-stock quick restock
+  // Low-stock quick restock (atomic Firestore increment)
   modal.querySelectorAll('[data-restock]').forEach((b) => {
     b.addEventListener('click', async () => {
-      const target = PRODUCTS.find((p) => p.id === b.dataset.restock);
-      if (!target) return;
-      const updated = {
-        ...JSON.parse(JSON.stringify(target)),
-        stock: {
-          ...target.stock,
-          bole: (Number(target.stock?.bole) || 0) + 5,
-        },
-      };
+      if (b.disabled) return;
+      b.disabled = true;
       try {
-        await actions.adminSaveProduct(updated, false);
+        if (actions.adminRestockBranch) {
+          await actions.adminRestockBranch(b.dataset.restock, 'bole', 5);
+        } else {
+          const target = PRODUCTS.find((p) => p.id === b.dataset.restock);
+          if (!target) return;
+          const updated = {
+            ...JSON.parse(JSON.stringify(target)),
+            stock: { ...target.stock, bole: (Number(target.stock?.bole) || 0) + 5 },
+          };
+          await actions.adminSaveProduct(updated, false);
+        }
       } catch (err) {
         ui.error = err?.message || 'Restock failed.';
-        renderAdminModal(modal, state, actions);
+        if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
+      } finally {
+        b.disabled = false;
       }
     });
   });
@@ -1161,11 +1222,14 @@ export function renderAdminModal(modal, state, actions) {
   });
   modal.querySelectorAll('[data-ord-status]').forEach((sel) => {
     sel.addEventListener('change', async (e) => {
+      sel.disabled = true;
       try {
         await actions.adminUpdateOrderStatus(sel.dataset.ordStatus, e.target.value);
       } catch (err) {
         ui.error = err?.message || 'Failed to update order status.';
-        renderAdminModal(modal, state, actions);
+        if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
+      } finally {
+        sel.disabled = false;
       }
     });
   });
@@ -1180,13 +1244,18 @@ export function renderAdminModal(modal, state, actions) {
   });
   modal.querySelectorAll('[data-ord-confirm-del]').forEach((b) => {
     b.addEventListener('click', async () => {
+      if (ui.busy) return;
+      ui.busy = true;
+      b.disabled = true;
       try {
         await actions.adminDeleteOrder(b.dataset.ordConfirmDel);
         ui.confirmDeleteOrderId = null;
       } catch (err) {
         ui.error = err?.message || 'Order delete failed.';
+      } finally {
+        ui.busy = false;
+        if (state.modalType === 'admin') renderAdminModal(modal, state, actions);
       }
-      renderAdminModal(modal, state, actions);
     });
   });
 }

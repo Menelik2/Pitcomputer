@@ -745,6 +745,31 @@ function buildAccessPoint(product) {
   };
 }
 
+export function disposeObject3D(root) {
+  if (!root) return;
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+
+  root.traverse((obj) => {
+    if (obj.geometry) geometries.add(obj.geometry);
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        materials.add(m);
+        ['map', 'emissiveMap', 'roughnessMap', 'bumpMap', 'normalMap', 'metalnessMap', 'alphaMap'].forEach((k) => {
+          if (m[k]) textures.add(m[k]);
+        });
+      });
+    }
+  });
+
+  textures.forEach((tex) => tex.dispose?.());
+  materials.forEach((m) => m.dispose?.());
+  geometries.forEach((geo) => geo.dispose?.());
+}
+
 function createStandCardTexture(product, statusText = '') {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -785,7 +810,7 @@ function createStandCardTexture(product, statusText = '') {
   ctx.fillStyle = '#da121a';
   ctx.fillRect(270, 214, 26, 6);
 
-  // Product brand & wrapped title
+  // Product brand & wrapped title (up to 3 clean lines)
   ctx.fillStyle = '#9aa4b2';
   ctx.font = '600 20px system-ui, sans-serif';
   ctx.fillText(String(product.brand || 'PITORY').toUpperCase().slice(0, 24), 256, 304);
@@ -800,13 +825,19 @@ function createStandCardTexture(product, statusText = '') {
     if (test.length > 18 && cur) {
       lines.push(cur);
       cur = w;
+      if (lines.length === 2) break;
     } else {
       cur = test;
     }
-    if (lines.length >= 2) break;
   }
   if (cur && lines.length < 3) lines.push(cur);
-  lines.forEach((ln, idx) => ctx.fillText(ln.slice(0, 22), 256, 356 + idx * 42));
+  // Append remaining words onto line 3 (truncated safely) if early break occurred
+  if (lines.length === 2 && cur) {
+    const used = lines.join(' ').length;
+    const rest = String(product.name || '').slice(used).trim();
+    if (rest) lines.push(rest);
+  }
+  lines.slice(0, 3).forEach((ln, idx) => ctx.fillText(ln.slice(0, 22), 256, 356 + idx * 42, 430));
 
   if (statusText) {
     ctx.fillStyle = '#38bdf8';
@@ -904,10 +935,14 @@ function buildPhotoStand(product, statusText = '') {
 
   // Load real product photo if present (URL or compressed base64 data URI)
   const imgSrc = typeof product.imageUrl === 'string' ? product.imageUrl.trim() : '';
-  const isSafeRemoteImg = imgSrc.length <= 1000 && /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/.test(imgSrc);
+  const isSafeRemoteImg = imgSrc.length <= 1000 && /^https:\/\/[^\s/@:]+(\.[^\s/@:]+)+(:[0-9]{1,5})?([/?#]\S*)?$/.test(imgSrc);
   const isSafeDataImg = imgSrc.length <= 350000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(imgSrc);
   if (imgSrc && (isSafeRemoteImg || isSafeDataImg)) {
     const applyLoadedTex = (tex) => {
+      if (!g.parent) {
+        tex.dispose?.();
+        return;
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       const img = tex.image;
@@ -934,13 +969,16 @@ function buildPhotoStand(product, statusText = '') {
         frontPlane.geometry = new THREE.PlaneGeometry(fitW, fitH);
         frontPlane.position.set(0, panelCenterY, 0.012);
       }
+      const prevMap = frontMat.map;
       frontMat.map = tex;
       frontMat.needsUpdate = true;
+      if (prevMap && prevMap !== tex) prevMap.dispose?.();
     };
 
     if (imgSrc.startsWith('data:image/')) {
       const img = new Image();
       img.onload = () => {
+        if (!g.parent) return;
         const tex = new THREE.Texture(img);
         tex.needsUpdate = true;
         applyLoadedTex(tex);
@@ -981,7 +1019,7 @@ function buildCustomGLB(product, options = {}) {
 
   // Placeholder card shown immediately while GLB downloads (or if URL missing)
   const url = typeof product.modelUrl === 'string' ? product.modelUrl.trim() : '';
-  const hasValidUrl = url.length <= 1000 && /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/.test(url);
+  const hasValidUrl = url.length <= 1000 && /^https:\/\/[^\s/@:]+(\.[^\s/@:]+)+(:[0-9]{1,5})?([/?#]\S*)?$/.test(url);
 
   let fallbackStand = buildPhotoStand(product, hasValidUrl ? 'LOADING 3D MODEL…' : 'ADD .GLB URL IN ADMIN');
   g.add(fallbackStand.group);
@@ -997,9 +1035,12 @@ function buildCustomGLB(product, options = {}) {
     gltfLoader.load(
       url,
       (gltf) => {
-        if (!g.parent) return;
         const model = gltf.scene || gltf.scenes?.[0];
         if (!model) return;
+        if (!g.parent) {
+          disposeObject3D(model);
+          return;
+        }
 
         // Normalize model size to fit neatly on the showroom table
         const box = new THREE.Box3().setFromObject(model);
@@ -1025,15 +1066,17 @@ function buildCustomGLB(product, options = {}) {
           if (obj.isMesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
-            if (obj.material && 'envMapIntensity' in obj.material) {
-              obj.material.envMapIntensity = 1.0;
-            }
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m && 'envMapIntensity' in m) m.envMapIntensity = 1.0;
+            });
           }
         });
 
         // Swap out temporary loading card for the real 3D model
         if (fallbackStand) {
           g.remove(fallbackStand.group);
+          disposeObject3D(fallbackStand.group);
           fallbackStand = null;
         }
         g.add(model);
@@ -1041,9 +1084,11 @@ function buildCustomGLB(product, options = {}) {
       },
       undefined,
       (err) => {
+        if (!g.parent) return;
         console.warn('Custom GLB failed to load, showing display stand fallback:', err?.message || err);
         if (fallbackStand) {
           g.remove(fallbackStand.group);
+          disposeObject3D(fallbackStand.group);
         }
         fallbackStand = buildPhotoStand(product, product.imageUrl ? '' : '3D URL UNAVAILABLE');
         g.add(fallbackStand.group);

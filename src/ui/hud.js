@@ -123,7 +123,14 @@ export function renderTopBar(container, state, actions) {
     </div>
   `;
 
-  container.querySelector('#btn-brand-home').addEventListener('click', () => actions.goToZone('overview'));
+  const homeBtn = container.querySelector('#btn-brand-home');
+  homeBtn.addEventListener('click', () => actions.goToZone('overview'));
+  homeBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      actions.goToZone('overview');
+    }
+  });
   container.querySelector('#btn-open-catalog').addEventListener('click', actions.openCatalog);
   container.querySelector('#btn-open-bundle').addEventListener('click', actions.openBundle);
   container.querySelector('#btn-open-compare').addEventListener('click', actions.openCompare);
@@ -181,7 +188,7 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
       .replace(' Color InkTank', '')
       .replace(' Thermal Receipt POS', '')
       .replace(' Ceiling Access Point', ' AP')
-      .replace(' Tri-Band Wi-Fi 6', ' AX90')
+      .replace(' Tri-Band Wi-Fi 6', '')
       .replace(' Workstation', '')
       .replace(' Office Bundle', '')
       .replace(' Business', '')
@@ -193,6 +200,7 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
   return (labels) => {
     const { currency, showLabels, selectedProductId, productSelections, activeZone } = getState();
     const seen = new Set();
+    const presentIds = new Set(labels.map((l) => l.id));
     if (!showLabels) {
       nodes.forEach((el) => { el.style.opacity = '0'; el.style.pointerEvents = 'none'; });
       return;
@@ -231,16 +239,24 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
       if (!p) return;
       seen.add(id);
 
+      const colors = Array.isArray(p.colors) && p.colors.length > 0 ? p.colors : [];
+      const options = Array.isArray(p.options) && p.options.length > 0 ? p.options : [];
       const sel = productSelections?.[id];
-      const color = sel ? p.colors.find((c) => c.id === sel.colorId) : p.colors[0];
-      const opt = sel ? p.options.find((o) => o.id === sel.optionId) : p.options[0];
-      const livePrice = p.price + (color?.priceDelta || 0) + (opt?.priceDelta || 0);
+      const color = sel ? colors.find((c) => c.id === sel.colorId) || colors[0] : colors[0];
+      const opt = sel ? options.find((o) => o.id === sel.optionId) || options[0] : options[0];
+      const livePrice = Math.max(0, (Number(p.price) || 0) + (Number(color?.priceDelta) || 0) + (Number(opt?.priceDelta) || 0));
 
       let el = nodes.get(id);
       if (!el) {
         el = document.createElement('button');
         el.className = 'label-tag';
-        el.id = `label-${id}`;
+        el.id = `label-${String(id).replace(/[^a-z0-9-]/gi, '')}`;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'lbl-name';
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'lbl-price';
+        el.appendChild(nameSpan);
+        el.appendChild(priceSpan);
         el.addEventListener('click', (e) => {
           e.stopPropagation();
           onClickProduct(id);
@@ -250,10 +266,11 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
       }
       el.classList.toggle('active', active);
       el.classList.toggle('featured', featured);
-      const shortName = compactName(p.name);
+      const shortName = compactName(String(p.name || 'Product'));
       const priceText = formatETB(livePrice, currency);
       if (el.dataset.cache !== `${shortName}|${priceText}`) {
-        el.innerHTML = `<span class="lbl-name">${shortName}</span><span class="lbl-price">${priceText}</span>`;
+        el.firstChild.textContent = shortName;
+        el.lastChild.textContent = priceText;
         el.dataset.cache = `${shortName}|${priceText}`;
       }
       el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
@@ -263,6 +280,11 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
     });
 
     nodes.forEach((el, id) => {
+      if (!getProductById(id) && !presentIds.has(id)) {
+        el.remove();
+        nodes.delete(id);
+        return;
+      }
       if (!seen.has(id)) {
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';

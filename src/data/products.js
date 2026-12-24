@@ -855,11 +855,12 @@ export function syncCatalogProducts(nextList) {
 }
 
 export function formatETB(amount, currency = 'ETB') {
+  const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
   if (currency === 'USD') {
-    const usd = amount / STORE_INFO.usdRate;
+    const usd = safe / STORE_INFO.usdRate;
     return `$${usd.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
   }
-  return `ETB ${Math.round(amount).toLocaleString('en-US')}`;
+  return `ETB ${Math.round(safe).toLocaleString('en-US')}`;
 }
 
 export function getProductById(id) {
@@ -868,5 +869,5 @@ export function getProductById(id) {
 
 export function getTotalStock(product) {
   const s = product?.stock || {};
-  return (Number(s.bole) || 0) + (Number(s.piassa) || 0) + (Number(s.megenagna) || 0);
+  return Math.max(0, Number(s.bole) || 0) + Math.max(0, Number(s.piassa) || 0) + Math.max(0, Number(s.megenagna) || 0);
 }

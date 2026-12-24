@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRODUCTS, ZONES } from '../data/products.js';
 import { buildShowroom } from './showroom.js';
-import { createProductModel } from './models.js';
+import { createProductModel, disposeObject3D } from './models.js';
 
 export class PitoryEngine {
   constructor(canvas, { onSelectProduct, onHoverProduct, onLabelsUpdate, onZoneChange }) {
@@ -15,6 +15,8 @@ export class PitoryEngine {
     this.onHoverProduct = onHoverProduct;
     this.onLabelsUpdate = onLabelsUpdate;
     this.onZoneChange = onZoneChange;
+    this._rafId = null;
+    this._disposed = false;
 
     const getResponsiveFov = () => {
       const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
@@ -60,7 +62,10 @@ export class PitoryEngine {
       const built = createProductModel(product, {
         onAsyncReady: () => this._rebuildInteractiveMeshes(),
       });
-      const { position, rotation, scale } = product.placement;
+      const p = product.placement || {};
+      const position = Array.isArray(p.position) && p.position.length === 3 && p.position.every(Number.isFinite) ? p.position : [0, 0.94, 4.2];
+      const rotation = Array.isArray(p.rotation) && p.rotation.length === 3 && p.rotation.every(Number.isFinite) ? p.rotation : [0, 0, 0];
+      const scale = Number.isFinite(Number(p.scale)) && Number(p.scale) > 0 ? Number(p.scale) : 1.05;
       built.group.position.set(position[0], position[1], position[2]);
       built.group.rotation.set(rotation[0], rotation[1], rotation[2]);
       built.group.scale.setScalar(scale);
@@ -115,6 +120,7 @@ export class PitoryEngine {
     this.camera.fov = aspect < 0.75 ? 64 : aspect < 1.1 ? 56 : 50;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.setSize(w, h);
   };
 
@@ -202,6 +208,7 @@ export class PitoryEngine {
   focusProduct(productId) {
     const entry = this.entries.get(productId);
     if (!entry) return;
+    if (this.selectedId !== productId) this.turntable = false;
     this.selectedId = productId;
     const p = entry.product;
     const worldPos = entry.group.position.clone();
@@ -268,10 +275,11 @@ export class PitoryEngine {
     if (!Array.isArray(nextList)) return;
     const nextIds = new Set(nextList.map((p) => p.id));
 
-    // Remove deleted products from Three.js scene
+    // Remove deleted products from Three.js scene and dispose GPU memory
     for (const [id, entry] of this.entries.entries()) {
       if (!nextIds.has(id)) {
         this.scene.remove(entry.group);
+        disposeObject3D(entry.group);
         this.entries.delete(id);
         if (this.selectedId === id) this.selectedId = null;
       }
@@ -286,18 +294,19 @@ export class PitoryEngine {
         rotation: [0, 0, 0],
         scale: 1.05,
       };
-      const pos = Array.isArray(placement.position) && placement.position.length === 3
+      const pos = Array.isArray(placement.position) && placement.position.length === 3 && placement.position.every(Number.isFinite)
         ? placement.position
         : [0, 0.94, 4.2];
-      const rot = Array.isArray(placement.rotation) && placement.rotation.length === 3
+      const rot = Array.isArray(placement.rotation) && placement.rotation.length === 3 && placement.rotation.every(Number.isFinite)
         ? placement.rotation
         : [0, 0, 0];
-      const scl = Number(placement.scale) > 0 ? Number(placement.scale) : 1.05;
+      const scl = Number.isFinite(Number(placement.scale)) && Number(placement.scale) > 0 ? Number(placement.scale) : 1.05;
 
       if (existing && existing.visualKey === nextKey) {
         existing.product = product;
         const primaryHex = product.colors?.[0]?.hex;
-        if (primaryHex && existing.tintMaterials.length > 0) {
+        // Preserve active finish preview if this product is currently selected
+        if (product.id !== this.selectedId && primaryHex && /^#[0-9a-fA-F]{6}$/.test(primaryHex) && existing.tintMaterials.length > 0) {
           existing.tintMaterials.forEach((m) => m.color.set(primaryHex));
         }
         // Apply updated placement, rotation & scale live
@@ -324,6 +333,7 @@ export class PitoryEngine {
       } else {
         if (existing) {
           this.scene.remove(existing.group);
+          disposeObject3D(existing.group);
         }
 
         const built = createProductModel(product, {
@@ -370,7 +380,8 @@ export class PitoryEngine {
   }
 
   _animate = () => {
-    requestAnimationFrame(this._animate);
+    if (this._disposed) return;
+    this._rafId = requestAnimationFrame(this._animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
@@ -399,6 +410,8 @@ export class PitoryEngine {
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) move.add(right);
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(right);
       if (move.lengthSq() > 0) {
+        this.camGoal = null;
+        this.targetGoal = null;
         move.normalize().multiplyScalar(speed);
         const nx = THREE.MathUtils.clamp(this.camera.position.x + move.x, -10.8, 10.8);
         const nz = THREE.MathUtils.clamp(this.camera.position.z + move.z, -8.5, 11.2);
@@ -512,6 +525,11 @@ export class PitoryEngine {
   };
 
   dispose() {
+    this._disposed = true;
+    if (this._rafId != null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
@@ -519,6 +537,11 @@ export class PitoryEngine {
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('pointerup', this._onPointerUp);
     this.canvas.removeEventListener('pointercancel', this._onPointerCancel);
+    this.controls.dispose();
+    this.entries.forEach((entry) => disposeObject3D(entry.group));
+    this.entries.clear();
+    disposeObject3D(this.scene);
+    this.scene.environment?.dispose?.();
     this.renderer.dispose();
   }
 }

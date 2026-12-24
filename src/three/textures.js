@@ -84,10 +84,11 @@ export function createTerrazzoTextures() {
     ctx.fillRect(0, 0, size, size);
   }
 
+  const roughTex = finalizeTexture(cRough, { repeat: [7, 5.5], srgb: false });
   return {
     map: finalizeTexture(cCol, { repeat: [7, 5.5], srgb: true }),
-    roughnessMap: finalizeTexture(cRough, { repeat: [7, 5.5], srgb: false }),
-    bumpMap: finalizeTexture(cRough, { repeat: [7, 5.5], srgb: false }),
+    roughnessMap: roughTex,
+    bumpMap: roughTex,
   };
 }
 

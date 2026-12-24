@@ -11,9 +11,9 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
   getDocs,
   getFirestore,
+  increment,
   onSnapshot,
   query,
   serverTimestamp,
@@ -58,26 +58,17 @@ export function isAdminUser(user) {
 }
 
 export function handleFirestoreError(error, operationType, path) {
-  const u = auth.currentUser;
-  const errInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    operationType,
-    path,
-    authInfo: {
-      userId: u?.uid ?? null,
-      email: u?.email ?? null,
-      emailVerified: u?.emailVerified ?? null,
-      isAnonymous: u?.isAnonymous ?? null,
-      tenantId: u?.tenantId ?? null,
-      providerInfo:
-        u?.providerData?.map((p) => ({
-          providerId: p.providerId,
-          email: p.email,
-        })) || [],
-    },
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const code = error?.code || 'unknown';
+  console.error(`Firestore ${operationType} failed at ${path} (${code})`);
+  const friendly =
+    code === 'permission-denied'
+      ? 'You do not have permission to perform this action.'
+      : code === 'unavailable'
+        ? 'Network unavailable. Please check your connection and try again.'
+        : 'Could not save to cloud database. Please verify your fields and try again.';
+  const wrapped = new Error(friendly);
+  wrapped.code = code;
+  throw wrapped;
 }
 
 export async function signInWithGoogle() {
@@ -188,14 +179,6 @@ export function subscribeUserData({ onOrders, onAllOrders, onWishlist, onProduct
         onWishlist?.([]);
       }
     );
-
-    try {
-      await getDoc(wlRef);
-    } catch (err) {
-      if (String(err).includes('the client is offline')) {
-        console.warn('Firestore client appears offline — verify configuration.');
-      }
-    }
   });
 
   return () => {
@@ -262,14 +245,16 @@ export async function saveOrderToCloud(order) {
 
   order.items.slice(0, 50).forEach((item, idx) => {
     const itemRef = doc(db, 'orders', orderRef.id, 'items', `item-${idx}`);
+    const unitPrice = Number.isFinite(Number(item.unitPrice)) ? Math.max(0, Math.min(5500000, Math.round(Number(item.unitPrice)))) : 0;
+    const qty = Number.isFinite(Number(item.qty)) ? Math.max(1, Math.min(100, Math.round(Number(item.qty)))) : 1;
     batch.set(itemRef, {
       ownerId: user.uid,
-      productId: String(item.productId).slice(0, 64),
-      name: String(item.name).slice(0, 120),
-      colorName: String(item.colorName).slice(0, 80),
-      optionLabel: String(item.optionLabel).slice(0, 120),
-      unitPrice: Math.round(Number(item.unitPrice || 0)),
-      qty: Math.max(1, Math.min(100, Math.round(Number(item.qty || 1)))),
+      productId: String(item.productId || '').slice(0, 63),
+      name: String(item.name || 'Product').trim().slice(0, 120) || 'Product',
+      colorName: String(item.colorName || 'Standard').trim().slice(0, 80) || 'Standard',
+      optionLabel: String(item.optionLabel || 'Standard').trim().slice(0, 120) || 'Standard',
+      unitPrice,
+      qty,
     });
   });
 
@@ -283,7 +268,7 @@ export async function saveOrderToCloud(order) {
 
 export async function saveWishlistToCloud(productIds) {
   const user = await ensureSignedIn();
-  const uniqueIds = [...new Set(productIds)].slice(0, 50);
+  const uniqueIds = [...new Set(productIds)].filter((x) => typeof x === 'string' && x.length >= 2 && x.length <= 63).slice(0, 50);
   try {
     await setDoc(doc(db, 'wishlists', user.uid), {
       ownerId: user.uid,
@@ -298,8 +283,20 @@ export async function saveWishlistToCloud(productIds) {
 
 // ============ ADMIN CRUD OPERATIONS ============
 
-const SAFE_HTTPS_RE = /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/;
+const SAFE_HTTPS_RE = /^https:\/\/[^\s/@:]+(\.[^\s/@:]+)+(:[0-9]{1,5})?([/?#]\S*)?$/;
 const SAFE_DATA_IMG_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+function clampInt(val, min, max, fallback = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function clampFloat(val, min, max, fallback = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
 
 function sanitizeModelUrl(raw) {
   const s = String(raw || '').trim();
@@ -320,41 +317,90 @@ function sanitizeImageUrl(raw) {
   return null;
 }
 
+function sanitizeColorHex(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : '#374151';
+}
+
 function buildProductPayload(p, isNew = false) {
+  const id = String(p.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
+  if (id.length < 2) {
+    throw new Error('Product ID must be at least 2 alphanumeric characters.');
+  }
+  const safeColors = Array.isArray(p.colors) && p.colors.length > 0
+    ? p.colors.slice(0, 10).map((c) => ({
+        id: String(c?.id || 'default').slice(0, 40),
+        name: String(c?.name || 'Standard').trim().slice(0, 60) || 'Standard',
+        hex: sanitizeColorHex(c?.hex),
+        priceDelta: clampInt(c?.priceDelta, -500000, 2000000, 0),
+      }))
+    : [{ id: 'default', name: 'Standard', hex: '#374151', priceDelta: 0 }];
+
+  const safeOptions = Array.isArray(p.options) && p.options.length > 0
+    ? p.options.slice(0, 10).map((o) => ({
+        id: String(o?.id || 'std').slice(0, 40),
+        label: String(o?.label || 'Standard Spec').trim().slice(0, 120) || 'Standard Spec',
+        priceDelta: clampInt(o?.priceDelta, -500000, 2000000, 0),
+      }))
+    : [{ id: 'std', label: 'Standard Spec', priceDelta: 0 }];
+
   const payload = {
-    id: String(p.id).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63),
-    sku: String(p.sku || 'PTR-NEW').slice(0, 40),
-    name: String(p.name || 'Untitled Product').slice(0, 120),
-    brand: String(p.brand || 'Pitory').slice(0, 60),
-    category: p.category || 'laptops',
-    modelType: String(p.modelType || 'laptop-pro').slice(0, 40),
+    id,
+    sku: String(p.sku || 'PTR-NEW').trim().slice(0, 40) || 'PTR-NEW',
+    name: String(p.name || 'Untitled Product').trim().slice(0, 120) || 'Untitled Product',
+    brand: String(p.brand || 'Pitory').trim().slice(0, 60) || 'Pitory',
+    category: ['laptops', 'desktops', 'accessories', 'printers', 'networking'].includes(p.category) ? p.category : 'laptops',
+    modelType: String(p.modelType || 'laptop-pro').trim().slice(0, 40) || 'laptop-pro',
     modelUrl: sanitizeModelUrl(p.modelUrl),
     imageUrl: sanitizeImageUrl(p.imageUrl),
-    badge: p.badge ? String(p.badge).slice(0, 32) : null,
-    price: Math.max(0, Math.min(5000000, Math.round(Number(p.price || 0)))),
-    oldPrice: p.oldPrice ? Math.max(0, Math.min(10000000, Math.round(Number(p.oldPrice)))) : null,
-    rating: Math.max(0, Math.min(5, Number(p.rating ?? 4.8))),
-    reviewsCount: Math.max(0, Math.min(100000, Math.round(Number(p.reviewsCount ?? 0)))),
-    warranty: String(p.warranty || '1 Year Pitory Warranty').slice(0, 120),
-    shortDesc: String(p.shortDesc || 'Official Pitory Computer Ethiopia product.').slice(0, 600),
+    badge: p.badge && String(p.badge).trim() ? String(p.badge).trim().slice(0, 32) : null,
+    price: clampInt(p.price, 0, 5000000, 0),
+    oldPrice: p.oldPrice != null && p.oldPrice !== '' ? clampInt(p.oldPrice, 0, 10000000, 0) : null,
+    rating: clampFloat(p.rating, 0, 5, 4.8),
+    reviewsCount: clampInt(p.reviewsCount, 0, 100000, 0),
+    warranty: String(p.warranty || '1 Year Pitory Warranty').trim().slice(0, 120) || '1 Year Pitory Warranty',
+    shortDesc: String(p.shortDesc || 'Official Pitory Computer Ethiopia product.').trim().slice(0, 600) || 'Official Pitory Computer Ethiopia product.',
     featured: !!p.featured,
-    screenTheme: p.screenTheme ? String(p.screenTheme).slice(0, 32) : null,
+    screenTheme: p.screenTheme ? String(p.screenTheme).trim().slice(0, 32) : null,
     stock: {
-      bole: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.bole || 0)))),
-      piassa: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.piassa || 0)))),
-      megenagna: Math.max(0, Math.min(10000, Math.round(Number(p.stock?.megenagna || 0)))),
+      bole: clampInt(p.stock?.bole, 0, 10000, 0),
+      piassa: clampInt(p.stock?.piassa, 0, 10000, 0),
+      megenagna: clampInt(p.stock?.megenagna, 0, 10000, 0),
     },
-    placement: p.placement || undefined,
-    inspectOffset: Array.isArray(p.inspectOffset) && p.inspectOffset.length === 3 ? p.inspectOffset : undefined,
-    colors: Array.isArray(p.colors) && p.colors.length > 0 ? p.colors.slice(0, 10) : [{ id: 'default', name: 'Standard', hex: '#374151', priceDelta: 0 }],
-    optionsLabel: String(p.optionsLabel || 'Configuration').slice(0, 64),
-    options: Array.isArray(p.options) && p.options.length > 0 ? p.options.slice(0, 10) : [{ id: 'std', label: 'Standard Spec', priceDelta: 0 }],
-    specs: p.specs && typeof p.specs === 'object' ? p.specs : { Warranty: String(p.warranty || '1 Year Warranty') },
+    placement: p.placement && typeof p.placement === 'object'
+      ? {
+          position: Array.isArray(p.placement.position) && p.placement.position.length === 3
+            ? [
+                clampFloat(p.placement.position[0], -15, 15, 0),
+                clampFloat(p.placement.position[1], -1, 8, 0.94),
+                clampFloat(p.placement.position[2], -15, 15, 0),
+              ]
+            : [0, 0.94, 4.2],
+          rotation: Array.isArray(p.placement.rotation) && p.placement.rotation.length === 3
+            ? [
+                clampFloat(p.placement.rotation[0], -7, 7, 0),
+                clampFloat(p.placement.rotation[1], -7, 7, 0),
+                clampFloat(p.placement.rotation[2], -7, 7, 0),
+              ]
+            : [0, 0, 0],
+          scale: clampFloat(p.placement.scale, 0.2, 3.0, 1.05),
+        }
+      : undefined,
+    inspectOffset: Array.isArray(p.inspectOffset) && p.inspectOffset.length === 3
+      ? [
+          clampFloat(p.inspectOffset[0], -20, 20, 1.65),
+          clampFloat(p.inspectOffset[1], -20, 20, 1.15),
+          clampFloat(p.inspectOffset[2], -20, 20, 2.0),
+        ]
+      : undefined,
+    colors: safeColors,
+    optionsLabel: String(p.optionsLabel || 'Configuration').trim().slice(0, 64) || 'Configuration',
+    options: safeOptions,
+    specs: p.specs && typeof p.specs === 'object' ? p.specs : { Warranty: String(p.warranty || '1 Year Warranty').trim().slice(0, 120) },
     reviews: Array.isArray(p.reviews) ? p.reviews.slice(0, 50) : [],
     updatedAt: serverTimestamp(),
   };
   if (isNew) payload.createdAt = serverTimestamp();
-  // Strip undefined keys for Firestore
   Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
   return payload;
 }
@@ -383,6 +429,23 @@ export async function updateProductInCloud(product) {
   }
 }
 
+export async function restockProductBranchInCloud(productId, branchId = 'bole', delta = 5) {
+  const user = await ensureSignedIn();
+  if (!isAdminUser(user)) throw new Error('Admin access required');
+  if (!['bole', 'piassa', 'megenagna'].includes(branchId)) {
+    throw new Error('Invalid branch ID');
+  }
+  const safeDelta = clampInt(delta, 1, 1000, 5);
+  try {
+    await updateDoc(doc(db, 'products', productId), {
+      [`stock.${branchId}`]: increment(safeDelta),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `products/${productId}`);
+  }
+}
+
 export async function deleteProductInCloud(productId) {
   const user = await ensureSignedIn();
   if (!isAdminUser(user)) throw new Error('Admin access required');
@@ -401,7 +464,8 @@ export async function seedCatalogToCloud(defaultProducts) {
     const existingIds = new Set(existingSnap.docs.map((d) => d.id));
     const batch = writeBatch(db);
     defaultProducts.forEach((p) => {
-      const exists = existingIds.has(p.id);
+      const normalizedId = String(p.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
+      const exists = existingIds.has(normalizedId);
       const payload = buildProductPayload(p, !exists);
       batch.set(doc(db, 'products', payload.id), payload, exists ? { merge: true } : undefined);
     });

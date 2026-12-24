@@ -253,8 +253,9 @@ export function findOpenPlacement({ category, preferredTableId = null, products 
     }
   }
 
-  // Pass 2: Automatically spaced grid points on preferred/category tables (>= 0.72m)
-  const gridTargets = orderedTables.slice(0, Math.max(1, catTables.length));
+  // Pass 2: Automatically spaced grid points on preferred + category tables (>= 0.72m)
+  const prefInDifferentCat = preferredTableId && !catTables.some((t) => t.id === preferredTableId);
+  const gridTargets = orderedTables.slice(0, Math.max(1, catTables.length + (prefInDifferentCat ? 1 : 0)));
   for (const table of gridTargets) {
     for (const pos of buildTableGridCandidates(table)) {
       if (minClearance(pos, products, ignoreId) >= 0.72) {

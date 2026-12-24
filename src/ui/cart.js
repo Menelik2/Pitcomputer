@@ -13,7 +13,7 @@ import { ICONS, escapeHtml } from './hud.js';
 export function computeCartTotals(cart, promoCode, deliveryMode, deliveryZoneId) {
   const rawTotal = cart.reduce((s, item) => s + item.unitPrice * item.qty, 0);
   const promoKey = promoCode ? promoCode.toUpperCase() : '';
-  const candidate = promoKey ? PROMO_CODES[promoKey] : null;
+  const candidate = promoKey && Object.hasOwn(PROMO_CODES, promoKey) ? PROMO_CODES[promoKey] : null;
   // Require at least 2 items for BUNDLE5 discount
   const promo = candidate && (promoKey !== 'BUNDLE5' || cart.length >= 2) ? candidate : null;
   const discount = promo ? Math.round(rawTotal * promo.discount) : 0;
@@ -150,12 +150,29 @@ export function renderCartDrawer(container, state, actions) {
   if (checkout) checkout.addEventListener('click', actions.openCheckout);
 }
 
+let checkoutSubmitting = false;
+
+function generateOrderId() {
+  const year = new Date().getFullYear();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  const bytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  for (let i = 0; i < bytes.length; i++) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `PTR-${year}-${suffix}`;
+}
+
 export function renderCheckoutModal(modal, state, actions) {
   const { lang, currency, cart, promoCode } = state;
-  let submitting = false;
   const form = {
     fullName: state.user?.displayName || '',
-    phone: '+251 9',
+    phone: '',
     deliveryMode: 'delivery',
     zoneId: state.deliveryZoneId || DELIVERY_ZONES[0].id,
     branchId: BRANCHES[0].id,
@@ -264,8 +281,8 @@ export function renderCheckoutModal(modal, state, actions) {
                 <div><span>${t(lang, 'delivery')}</span><span>${totals.deliveryFee === 0 ? t(lang, 'free') : formatETB(totals.deliveryFee, currency)}</span></div>
                 <div class="total-line"><span>${t(lang, 'total')}</span><strong>${formatETB(totals.grandTotal, currency)}</strong></div>
               </div>
-              <button type="submit" class="btn-primary full" id="chk-submit" ${submitting ? 'disabled' : ''}>
-                <span>${submitting ? 'Saving order…' : `${t(lang, 'placeOrder')} · ${formatETB(totals.grandTotal, 'ETB')}`}</span>
+              <button type="submit" class="btn-primary full" id="chk-submit" ${checkoutSubmitting ? 'disabled' : ''}>
+                <span>${checkoutSubmitting ? 'Saving order…' : `${t(lang, 'placeOrder')} · ${formatETB(totals.grandTotal, 'ETB')}`}</span>
               </button>
               <p class="tiny-note">${state.user ? 'Order receipt will be saved to your account.' : 'You will be asked to sign in with Google to save your order receipt.'}</p>
             </div>
@@ -306,7 +323,7 @@ export function renderCheckoutModal(modal, state, actions) {
 
     modal.querySelector('#chk-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (submitting) return;
+      if (checkoutSubmitting) return;
       syncInputs();
 
       if (cart.length === 0) {
@@ -340,7 +357,7 @@ export function renderCheckoutModal(modal, state, actions) {
         }
       }
 
-      const orderId = `PTR-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const orderId = generateOrderId();
       const branch = BRANCHES.find((b) => b.id === form.branchId) || BRANCHES[0];
       const deliveryLabel = (
         form.deliveryMode === 'pickup'
@@ -361,24 +378,29 @@ export function renderCheckoutModal(modal, state, actions) {
         totals,
       };
 
-      submitting = true;
+      checkoutSubmitting = true;
       form.error = '';
       paint();
       try {
         const savedOrder = await actions.completeOrder(order);
-        renderReceiptModal(modal, savedOrder || order, state, actions);
+        checkoutSubmitting = false;
+        if (state.modalType === 'checkout') {
+          renderReceiptModal(modal, savedOrder || order, state, actions);
+        }
       } catch (err) {
-        submitting = false;
+        checkoutSubmitting = false;
         if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/unauthorized-domain') {
           form.error = 'Pop-up sign-in was blocked. Please allow pop-ups or open in Safari/Chrome to sign in.';
         } else if (err?.code === 'auth/popup-closed-by-user') {
           form.error = 'Sign-in was cancelled. Tap Confirm Order when ready.';
+        } else if (err?.code === 'permission-denied') {
+          form.error = 'Order rejected by security rules. Please verify your info and try again.';
         } else if (state.user) {
           form.error = 'Could not save your order right now. Please check your connection and try again.';
         } else {
           form.error = 'Please sign in with Google to save and confirm your order.';
         }
-        paint();
+        if (state.modalType === 'checkout') paint();
       }
     });
   };
@@ -389,6 +411,7 @@ export function renderCheckoutModal(modal, state, actions) {
 
 export function renderReceiptModal(modal, order, state, actions) {
   const { lang } = state;
+  const totals = order?.totals || {};
   modal.innerHTML = `
     <div class="modal-backdrop" id="rcp-backdrop">
       <div class="modal-card compact-card receipt-card" role="dialog" aria-modal="true" aria-label="Order Receipt">
@@ -411,17 +434,17 @@ export function renderReceiptModal(modal, order, state, actions) {
           <div class="chk-items">
             ${(order.items && order.items.length > 0) ? order.items.map((i) => `
               <div class="chk-item-row">
-                <span>${i.qty}× ${escapeHtml(i.name)} <em class="muted">(${escapeHtml(i.colorName)})</em></span>
-                <strong>${formatETB(i.unitPrice * i.qty, 'ETB')}</strong>
+                <span>${Number(i.qty) || 1}× ${escapeHtml(i.name)} <em class="muted">(${escapeHtml(i.colorName)})</em></span>
+                <strong>${formatETB((Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 'ETB')}</strong>
               </div>
             `).join('') : `<div class="chk-item-row"><span>${escapeHtml(order.itemsSummary || `${order.itemCount || 1} item(s)`)}</span></div>`}
           </div>
           <div class="totals-box">
-            <div><span>Subtotal (ex-VAT)</span><span>${formatETB(order.totals.subtotalExVat, 'ETB')}</span></div>
-            <div><span>VAT (15%)</span><span>${formatETB(order.totals.vat, 'ETB')}</span></div>
-            ${order.totals.discount > 0 ? `<div class="saving-line"><span>Discount</span><strong>-${formatETB(order.totals.discount, 'ETB')}</strong></div>` : ''}
-            <div><span>Delivery</span><span>${order.totals.deliveryFee === 0 ? 'FREE' : formatETB(order.totals.deliveryFee, 'ETB')}</span></div>
-            <div class="total-line"><span>Grand Total Paid/Due</span><strong>${formatETB(order.totals.grandTotal, 'ETB')}</strong></div>
+            <div><span>Subtotal (ex-VAT)</span><span>${formatETB(totals.subtotalExVat, 'ETB')}</span></div>
+            <div><span>VAT (15%)</span><span>${formatETB(totals.vat, 'ETB')}</span></div>
+            ${(Number(totals.discount) || 0) > 0 ? `<div class="saving-line"><span>Discount</span><strong>-${formatETB(totals.discount, 'ETB')}</strong></div>` : ''}
+            <div><span>Delivery</span><span>${(Number(totals.deliveryFee) || 0) === 0 ? 'FREE' : formatETB(totals.deliveryFee, 'ETB')}</span></div>
+            <div class="total-line"><span>Grand Total Paid/Due</span><strong>${formatETB(totals.grandTotal, 'ETB')}</strong></div>
           </div>
           <div class="pcard-actions" style="margin-top:16px">
             <button class="btn-outline" id="rcp-print">Print Receipt</button>
@@ -468,7 +491,7 @@ export function renderOrdersModal(modal, state, actions) {
                     <div class="muted">${o.itemCount || (o.items ? o.items.length : 1)} item(s) · ${escapeHtml(o.payment)} · ${escapeHtml(o.eta)}</div>
                   </div>
                   <div class="order-row-right">
-                    <strong>${formatETB(o.totals.grandTotal, 'ETB')}</strong>
+                    <strong>${formatETB(o.totals?.grandTotal, 'ETB')}</strong>
                     <button class="btn-outline sm" data-open-order="${escapeHtml(o.docId || o.id)}">Invoice</button>
                   </div>
                 </div>
@@ -489,9 +512,18 @@ export function renderOrdersModal(modal, state, actions) {
   modal.querySelectorAll('[data-open-order]').forEach((b) => {
     b.addEventListener('click', async () => {
       const ord = state.orders.find((o) => (o.docId || o.id) === b.dataset.openOrder);
-      if (ord) {
+      if (!ord || b.disabled) return;
+      b.disabled = true;
+      try {
         const items = ord.docId && actions.loadOrderItems ? await actions.loadOrderItems(ord.docId) : ord.items;
-        renderReceiptModal(modal, { ...ord, items }, state, actions);
+        if (state.modalType === 'orders') {
+          renderReceiptModal(modal, { ...ord, items }, state, actions);
+        }
+      } catch {
+        b.disabled = false;
+        if (state.modalType === 'orders') {
+          renderReceiptModal(modal, ord, state, actions);
+        }
       }
     });
   });

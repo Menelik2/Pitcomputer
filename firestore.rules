@@ -92,8 +92,8 @@ service cloud.firestore {
         && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
         && data.category is string && isValidCategory(data.category)
         && data.modelType is string && data.modelType.size() >= 2 && data.modelType.size() <= 40
-        && (!('modelUrl' in data) || data.modelUrl == null || (data.modelUrl is string && data.modelUrl.size() <= 1000 && data.modelUrl.matches('^https://[^\\s/@]+(\\.[^\\s/@]+)+(/\\S*)?$')))
-        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && ((data.imageUrl.size() <= 1000 && data.imageUrl.matches('^https://[^\\s/@]+(\\.[^\\s/@]+)+(/\\S*)?$')) || (data.imageUrl.size() <= 350000 && data.imageUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')))))
+        && (!('modelUrl' in data) || data.modelUrl == null || (data.modelUrl is string && data.modelUrl.size() <= 1000 && data.modelUrl.matches('^https://[^\\s/@:]+(\\.[^\\s/@:]+)+(:[0-9]{1,5})?([/?#]\\S*)?$')))
+        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && ((data.imageUrl.size() <= 1000 && data.imageUrl.matches('^https://[^\\s/@:]+(\\.[^\\s/@:]+)+(:[0-9]{1,5})?([/?#]\\S*)?$')) || (data.imageUrl.size() <= 350000 && data.imageUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')))))
         && (!('badge' in data) || data.badge == null || (data.badge is string && data.badge.size() <= 32))
         && isBoundedNonNegNumber(data.price, 5000000)
         && (!('oldPrice' in data) || data.oldPrice == null || isBoundedNonNegNumber(data.oldPrice, 10000000))
@@ -104,8 +104,14 @@ service cloud.firestore {
         && (!('featured' in data) || data.featured is bool)
         && (!('screenTheme' in data) || data.screenTheme == null || (data.screenTheme is string && data.screenTheme.size() <= 32))
         && isValidStock(data.stock)
-        && (!('placement' in data) || (data.placement is map && data.placement.keys().hasOnly(['position', 'rotation', 'scale'])))
-        && (!('inspectOffset' in data) || (data.inspectOffset is list && data.inspectOffset.size() == 3 && data.inspectOffset[0] is number && data.inspectOffset[1] is number && data.inspectOffset[2] is number))
+        && (!('placement' in data) || (
+          data.placement is map
+          && data.placement.keys().hasOnly(['position', 'rotation', 'scale'])
+          && (!('position' in data.placement) || (data.placement.position is list && data.placement.position.size() == 3 && data.placement.position[0] is number && data.placement.position[1] is number && data.placement.position[2] is number && data.placement.position[0] >= -15 && data.placement.position[0] <= 15 && data.placement.position[1] >= -1 && data.placement.position[1] <= 8 && data.placement.position[2] >= -15 && data.placement.position[2] <= 15))
+          && (!('rotation' in data.placement) || (data.placement.rotation is list && data.placement.rotation.size() == 3 && data.placement.rotation[0] is number && data.placement.rotation[1] is number && data.placement.rotation[2] is number && data.placement.rotation[0] >= -7 && data.placement.rotation[0] <= 7 && data.placement.rotation[1] >= -7 && data.placement.rotation[1] <= 7 && data.placement.rotation[2] >= -7 && data.placement.rotation[2] <= 7))
+          && (!('scale' in data.placement) || (data.placement.scale is number && data.placement.scale >= 0.2 && data.placement.scale <= 3.0))
+        ))
+        && (!('inspectOffset' in data) || (data.inspectOffset is list && data.inspectOffset.size() == 3 && data.inspectOffset[0] is number && data.inspectOffset[1] is number && data.inspectOffset[2] is number && data.inspectOffset[0] >= -20 && data.inspectOffset[0] <= 20 && data.inspectOffset[1] >= -20 && data.inspectOffset[1] <= 20 && data.inspectOffset[2] >= -20 && data.inspectOffset[2] <= 20))
         && (!('colors' in data) || (data.colors is list && data.colors.size() >= 1 && data.colors.size() <= 10))
         && (!('optionsLabel' in data) || (data.optionsLabel is string && data.optionsLabel.size() <= 64))
         && (!('options' in data) || (data.options is list && data.options.size() >= 1 && data.options.size() <= 10))
@@ -135,11 +141,11 @@ service cloud.firestore {
     }
 
     function isValidOrder(data, orderDocId) {
-      return orderDocId.size() >= 12 && orderDocId.size() <= 64
+      return orderDocId.matches('^[A-Za-z0-9_-]{12,64}$')
         && data.keys().hasAll(['ownerId', 'id', 'date', 'customer', 'phone', 'deliveryLabel', 'eta', 'payment', 'status', 'itemCount', 'itemsSummary', 'totals', 'createdAt'])
         && data.keys().hasOnly(['ownerId', 'id', 'date', 'customer', 'phone', 'tin', 'deliveryLabel', 'eta', 'payment', 'status', 'itemCount', 'itemsSummary', 'totals', 'createdAt', 'updatedAt'])
         && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
-        && data.id is string && data.id.matches('^PTR-[0-9]{4}-[0-9]{4}$') && data.id.size() <= 32
+        && data.id is string && data.id.matches('^PTR-[0-9]{4}-[A-Z0-9]{4,10}$') && data.id.size() <= 32
         && data.date is string && data.date.size() > 0 && data.date.size() <= 80
         && data.customer is string && data.customer.size() >= 2 && data.customer.size() <= 120
         && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 32
@@ -157,7 +163,7 @@ service cloud.firestore {
 
     function isValidOrderStatusUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-        && request.resource.data.diff(resource.data).affectedKeys().hasAll(['status', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAll(['updatedAt'])
         && request.resource.data.status is string
         && isValidOrderStatus(request.resource.data.status)
         && request.resource.data.updatedAt == request.time;

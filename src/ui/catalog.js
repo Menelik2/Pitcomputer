@@ -3,12 +3,22 @@ import { BRANCHES, CATEGORIES, PRODUCTS, formatETB, getProductById, getTotalStoc
 import { t } from '../data/i18n.js';
 import { ICONS, escapeHtml } from './hud.js';
 
+const DEFAULT_COLOR = { id: 'default', name: 'Standard', hex: '#4b5159', priceDelta: 0 };
+const DEFAULT_OPTION = { id: 'std', label: 'Standard Spec', priceDelta: 0 };
+
+function safeHex(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : '#4b5159';
+}
+
 function getSelectedVariant(product, state) {
+  const colors = Array.isArray(product?.colors) && product.colors.length > 0 ? product.colors : [DEFAULT_COLOR];
+  const options = Array.isArray(product?.options) && product.options.length > 0 ? product.options : [DEFAULT_OPTION];
   const sel = state.productSelections?.[product.id];
-  const color = (sel && product.colors.find((c) => c.id === sel.colorId)) || product.colors[0];
-  const option = (sel && product.options.find((o) => o.id === sel.optionId)) || product.options[0];
-  const unitPrice = product.price + (color.priceDelta || 0) + (option.priceDelta || 0);
-  return { color, option, unitPrice };
+  const color = (sel && colors.find((c) => c.id === sel.colorId)) || colors[0];
+  const option = (sel && options.find((o) => o.id === sel.optionId)) || options[0];
+  const unitPrice = Math.max(0, (Number(product?.price) || 0) + (Number(color.priceDelta) || 0) + (Number(option.priceDelta) || 0));
+  return { color, option, unitPrice, colors, options };
 }
 
 function filterCatalogProducts(state) {
@@ -20,26 +30,26 @@ function filterCatalogProducts(state) {
       const q = catalogQuery.trim().toLowerCase();
       if (q) {
         return (
-          p.name.toLowerCase().includes(q) ||
-          p.brand.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          p.shortDesc.toLowerCase().includes(q)
+          String(p.name || '').toLowerCase().includes(q) ||
+          String(p.brand || '').toLowerCase().includes(q) ||
+          String(p.category || '').toLowerCase().includes(q) ||
+          String(p.sku || '').toLowerCase().includes(q) ||
+          String(p.shortDesc || '').toLowerCase().includes(q)
         );
       }
     }
     return true;
   });
 
-  if (catalogSort === 'price-asc') list = [...list].sort((a, b) => a.price - b.price);
-  if (catalogSort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price);
-  if (catalogSort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+  if (catalogSort === 'price-asc') list = [...list].sort((a, b) => getSelectedVariant(a, state).unitPrice - getSelectedVariant(b, state).unitPrice);
+  if (catalogSort === 'price-desc') list = [...list].sort((a, b) => getSelectedVariant(b, state).unitPrice - getSelectedVariant(a, state).unitPrice);
+  if (catalogSort === 'rating') list = [...list].sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
   return list;
 }
 
 function safeProductImg(raw) {
   const s = String(raw || '').trim();
-  if ((s.length <= 1000 && /^https:\/\/[^\s/@]+(\.[^\s/@]+)+(\/\S*)?$/.test(s)) ||
+  if ((s.length <= 1000 && /^https:\/\/[^\s/@:]+(\.[^\s/@:]+)+(:[0-9]{1,5})?([/?#]\S*)?$/.test(s)) ||
       (s.length <= 350000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s))) {
     return s;
   }
@@ -58,9 +68,10 @@ function renderCatalogCardsMarkup(list, state) {
       const wished = wishlist.includes(p.id);
       const { unitPrice } = getSelectedVariant(p, state);
       const img = safeProductImg(p.imageUrl);
+      const pid = escapeHtml(p.id);
       return `
-        <article class="product-card tappable" data-pid="${p.id}" role="button" tabindex="0" aria-label="View details for ${escapeHtml(p.name)}">
-          ${img ? `<div class="pcard-thumb"><img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy" /></div>` : ''}
+        <article class="product-card tappable" data-pid="${pid}" role="button" tabindex="0" aria-label="View details for ${escapeHtml(p.name)}">
+          ${img ? `<div class="pcard-thumb"><img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy" referrerpolicy="no-referrer" /></div>` : ''}
           <div class="pcard-top">
             <span class="pcard-cat">${escapeHtml(p.brand)} · ${escapeHtml(p.category)}</span>
             ${p.badge ? `<span class="pcard-badge">${escapeHtml(p.badge)}</span>` : ''}
@@ -69,13 +80,13 @@ function renderCatalogCardsMarkup(list, state) {
           <p class="pcard-desc">${escapeHtml(p.shortDesc)}</p>
           <div class="pcard-meta">
             <span class="pcard-price">${formatETB(unitPrice, currency)}</span>
-            <span class="muted">★ ${p.rating} · ${stock} left</span>
+            <span class="muted">★ ${Number(p.rating ?? 0).toFixed(1)} · ${stock} left</span>
           </div>
           <div class="pcard-actions">
-            <button class="btn-outline" data-view-3d="${p.id}">${ICONS.cube}<span>3D</span></button>
-            <button class="icon-btn square sm ${wished ? 'active-heart' : ''}" data-wish="${p.id}" title="Save">${ICONS.heart}</button>
-            <button class="icon-btn square sm ${compared ? 'active-cmp' : ''}" data-cmp="${p.id}" title="Compare">${ICONS.scale}</button>
-            <button class="btn-primary sm" data-quick-add="${p.id}">${ICONS.cart}<span>Add</span></button>
+            <button class="btn-outline" data-view-3d="${pid}">${ICONS.cube}<span>3D</span></button>
+            <button class="icon-btn square sm ${wished ? 'active-heart' : ''}" data-wish="${pid}" title="Save">${ICONS.heart}</button>
+            <button class="icon-btn square sm ${compared ? 'active-cmp' : ''}" data-cmp="${pid}" title="Compare">${ICONS.scale}</button>
+            <button class="btn-primary sm" data-quick-add="${pid}" ${stock <= 0 ? 'disabled' : ''}>${ICONS.cart}<span>Add</span></button>
           </div>
         </article>
       `;
@@ -217,10 +228,11 @@ export function renderProductDetailModal(modal, state, actions) {
   }
 
   const { lang, currency, wishlist, compareIds } = state;
-  const { color: chosenColor, option: chosenOption, unitPrice } = getSelectedVariant(product, state);
+  const { color: chosenColor, option: chosenOption, unitPrice, colors, options } = getSelectedVariant(product, state);
   const totalStock = getTotalStock(product);
   const isWished = wishlist.includes(product.id);
   const isCompared = compareIds.includes(product.id);
+  const heroImg = safeProductImg(product.imageUrl);
 
   modal.innerHTML = `
     <div class="modal-backdrop" id="pinfo-backdrop">
@@ -235,7 +247,7 @@ export function renderProductDetailModal(modal, state, actions) {
         </div>
 
         <div class="modal-body pinfo-body">
-          ${safeProductImg(product.imageUrl) ? `<img class="pinfo-hero-img" src="${escapeHtml(safeProductImg(product.imageUrl))}" alt="${escapeHtml(product.name)}" />` : ''}
+          ${heroImg ? `<img class="pinfo-hero-img" src="${escapeHtml(heroImg)}" alt="${escapeHtml(product.name)}" referrerpolicy="no-referrer" />` : ''}
           <div class="price-row">
             <div>
               <div class="price-main">${formatETB(unitPrice, currency)}</div>
@@ -256,12 +268,12 @@ export function renderProductDetailModal(modal, state, actions) {
           <div class="insp-section">
             <div class="section-label">${t(lang, 'finish')}: <strong>${escapeHtml(chosenColor.name)}</strong></div>
             <div class="swatch-row">
-              ${product.colors.map((c) => `
+              ${colors.map((c) => `
                 <button
                   class="swatch-btn ${c.id === chosenColor.id ? 'active' : ''}"
                   data-pinfo-color="${escapeHtml(c.id)}"
                 >
-                  <span class="swatch-dot" style="background:${escapeHtml(c.hex)}"></span>
+                  <span class="swatch-dot" style="background:${safeHex(c.hex)}"></span>
                   <span class="swatch-name">${escapeHtml(c.name)}</span>
                 </button>
               `).join('')}
@@ -271,15 +283,18 @@ export function renderProductDetailModal(modal, state, actions) {
           <div class="insp-section">
             <div class="section-label">${escapeHtml(product.optionsLabel || t(lang, 'config'))}</div>
             <div class="option-list">
-              ${product.options.map((opt) => `
-                <button
-                  class="option-btn ${opt.id === chosenOption.id ? 'active' : ''}"
-                  data-pinfo-option="${escapeHtml(opt.id)}"
-                >
-                  <span>${escapeHtml(opt.label)}</span>
-                  <em>${opt.priceDelta === 0 ? 'Included' : (opt.priceDelta > 0 ? '+' : '') + formatETB(opt.priceDelta, currency)}</em>
-                </button>
-              `).join('')}
+              ${options.map((opt) => {
+                const delta = Number(opt.priceDelta) || 0;
+                return `
+                  <button
+                    class="option-btn ${opt.id === chosenOption.id ? 'active' : ''}"
+                    data-pinfo-option="${escapeHtml(opt.id)}"
+                  >
+                    <span>${escapeHtml(opt.label)}</span>
+                    <em>${delta === 0 ? 'Included' : (delta > 0 ? '+' : '') + formatETB(delta, currency)}</em>
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
 
@@ -287,10 +302,10 @@ export function renderProductDetailModal(modal, state, actions) {
             <div class="section-label">${t(lang, 'availability')}</div>
             <div class="branch-list">
               ${BRANCHES.map((b) => {
-                const qty = product.stock?.[b.id] || 0;
+                const qty = Math.max(0, Number(product.stock?.[b.id]) || 0);
                 return `
                   <div class="branch-row">
-                    <span>${lang === 'am' ? b.nameAm : b.name}</span>
+                    <span>${escapeHtml(lang === 'am' ? b.nameAm : b.name)}</span>
                     <strong class="${qty > 0 ? 'qty-ok' : 'qty-zero'}">${qty > 0 ? `${qty} avail.` : 'Order'}</strong>
                   </div>
                 `;
@@ -308,19 +323,22 @@ export function renderProductDetailModal(modal, state, actions) {
             </dl>
           </div>
 
-          ${product.reviews && product.reviews.length > 0 ? `
+          ${Array.isArray(product.reviews) && product.reviews.length > 0 ? `
             <div class="insp-section">
-              <div class="section-label">${t(lang, 'reviews')} · ★ ${product.rating} (${product.reviewsCount})</div>
+              <div class="section-label">${t(lang, 'reviews')} · ★ ${Number(product.rating ?? 0).toFixed(1)} (${Math.max(0, Number(product.reviewsCount) || 0)})</div>
               <div class="review-list">
-                ${product.reviews.map((r) => `
-                  <div class="review-item">
-                    <div class="review-top">
-                      <strong>${escapeHtml(r.author)}</strong>
-                      <span class="muted">${escapeHtml(r.city)} · ${'★'.repeat(r.rating || 5)}</span>
+                ${product.reviews.map((r) => {
+                  const stars = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
+                  return `
+                    <div class="review-item">
+                      <div class="review-top">
+                        <strong>${escapeHtml(r.author)}</strong>
+                        <span class="muted">${escapeHtml(r.city)} · ${'★'.repeat(stars)}</span>
+                      </div>
+                      <p>${escapeHtml(r.text)}</p>
                     </div>
-                    <p>${escapeHtml(r.text)}</p>
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
@@ -395,22 +413,24 @@ export function renderCompareModal(modal, state, actions) {
             <div class="compare-grid" style="grid-template-columns: repeat(${items.length}, minmax(200px, 1fr))">
               ${items.map((p) => {
                 const { unitPrice } = getSelectedVariant(p, state);
+                const stock = getTotalStock(p);
+                const pid = escapeHtml(p.id);
                 return `
                   <div class="compare-col">
                     <div class="cmp-col-head">
                       <span class="pcard-cat">${escapeHtml(p.brand)} · ${escapeHtml(p.category)}</span>
-                      <button class="icon-btn sm" data-rm-cmp="${p.id}" title="Remove">${ICONS.close}</button>
+                      <button class="icon-btn sm" data-rm-cmp="${pid}" title="Remove">${ICONS.close}</button>
                     </div>
-                    <h3 class="tappable-title" data-cmp-info="${p.id}">${escapeHtml(p.name)}</h3>
+                    <h3 class="tappable-title" data-cmp-info="${pid}">${escapeHtml(p.name)}</h3>
                     <div class="pcard-price">${formatETB(unitPrice, currency)}</div>
-                    <div class="cmp-rating">★ ${p.rating} (${p.reviewsCount} reviews) · ${getTotalStock(p)} in stock</div>
+                    <div class="cmp-rating">★ ${Number(p.rating ?? 0).toFixed(1)} (${Math.max(0, Number(p.reviewsCount) || 0)} reviews) · ${stock} in stock</div>
                     <dl class="specs-grid">
-                      ${Object.entries(p.specs).map(([k, v]) => `<div class="spec-row"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}
+                      ${Object.entries(p.specs || {}).map(([k, v]) => `<div class="spec-row"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}
                       <div class="spec-row"><dt>Warranty</dt><dd>${escapeHtml(p.warranty)}</dd></div>
                     </dl>
                     <div class="pcard-actions">
-                      <button class="btn-outline" data-cmp-3d="${p.id}">${ICONS.cube}<span>3D</span></button>
-                      <button class="btn-primary sm" data-cmp-add="${p.id}">${ICONS.cart}<span>Add</span></button>
+                      <button class="btn-outline" data-cmp-3d="${pid}">${ICONS.cube}<span>3D</span></button>
+                      <button class="btn-primary sm" data-cmp-add="${pid}" ${stock <= 0 ? 'disabled' : ''}>${ICONS.cart}<span>Add</span></button>
                     </div>
                   </div>
                 `;
@@ -444,7 +464,7 @@ export function renderCompareModal(modal, state, actions) {
   modal.querySelectorAll('[data-cmp-add]').forEach((b) => {
     b.addEventListener('click', () => {
       const p = getProductById(b.dataset.cmpAdd);
-      if (!p) return;
+      if (!p || getTotalStock(p) <= 0) return;
       const { color, option, unitPrice } = getSelectedVariant(p, state);
       actions.addToCart(p, color, option, unitPrice);
     });
@@ -459,10 +479,10 @@ export function renderBundleModal(modal, state, actions) {
   const accs = PRODUCTS.filter((p) => p.category === 'accessories');
 
   const picked = {
-    comp: computers[0].id,
-    acc: accs[1].id,
-    prt: printers[0].id,
-    net: nets[0].id,
+    comp: computers[0]?.id || '',
+    acc: accs[1]?.id || accs[0]?.id || '',
+    prt: printers[0]?.id || '',
+    net: nets[0]?.id || '',
   };
 
   const paint = () => {
@@ -489,28 +509,29 @@ export function renderBundleModal(modal, state, actions) {
             <label class="field-block">
               <span>1. Laptop or Desktop</span>
               <select class="select-input" data-slot="comp">
-                ${computers.map((p) => `<option value="${p.id}" ${picked.comp === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
+                <option value="" ${!picked.comp ? 'selected' : ''}>None (skip)</option>
+                ${computers.map((p) => `<option value="${escapeHtml(p.id)}" ${picked.comp === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
               </select>
             </label>
             <label class="field-block">
               <span>2. Accessory</span>
               <select class="select-input" data-slot="acc">
                 <option value="" ${!picked.acc ? 'selected' : ''}>None (skip)</option>
-                ${accs.map((p) => `<option value="${p.id}" ${picked.acc === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
+                ${accs.map((p) => `<option value="${escapeHtml(p.id)}" ${picked.acc === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
               </select>
             </label>
             <label class="field-block">
               <span>3. Printer</span>
               <select class="select-input" data-slot="prt">
                 <option value="" ${!picked.prt ? 'selected' : ''}>None (skip)</option>
-                ${printers.map((p) => `<option value="${p.id}" ${picked.prt === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
+                ${printers.map((p) => `<option value="${escapeHtml(p.id)}" ${picked.prt === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
               </select>
             </label>
             <label class="field-block">
               <span>4. Networking</span>
               <select class="select-input" data-slot="net">
                 <option value="" ${!picked.net ? 'selected' : ''}>None (skip)</option>
-                ${nets.map((p) => `<option value="${p.id}" ${picked.net === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
+                ${nets.map((p) => `<option value="${escapeHtml(p.id)}" ${picked.net === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatETB(getSelectedVariant(p, state).unitPrice, currency)}</option>`).join('')}
               </select>
             </label>
 
@@ -523,7 +544,7 @@ export function renderBundleModal(modal, state, actions) {
               <div class="total-line"><span>Bundle Estimate</span><strong>${formatETB(finalTotal, currency)}</strong></div>
             </div>
 
-            <button class="btn-primary full" id="bnd-add-all">
+            <button class="btn-primary full" id="bnd-add-all" ${items.length === 0 ? 'disabled' : ''}>
               ${ICONS.layers}<span>${eligible ? t(lang, 'addBundle') : 'Add Selected Item to Cart'}</span>
             </button>
           </div>
@@ -542,11 +563,17 @@ export function renderBundleModal(modal, state, actions) {
       });
     });
     modal.querySelector('#bnd-add-all').addEventListener('click', () => {
+      if (items.length === 0) return;
       items.forEach((p) => {
+        if (getTotalStock(p) <= 0) return;
         const { color, option, unitPrice } = getSelectedVariant(p, state);
         actions.addToCart(p, color, option, unitPrice, true);
       });
-      if (eligible) actions.applyPromo('BUNDLE5');
+      // Do not downgrade a higher-value promo like PITORY10
+      const currentPromo = String(state.promoCode || '').toUpperCase();
+      if (state.cart.length >= 2 && currentPromo !== 'PITORY10') {
+        actions.applyPromo('BUNDLE5');
+      }
       actions.closeModal();
       actions.openCart();
     });

@@ -1,7 +1,15 @@
 // Interactive 3D Product Inspector Slide-Over Drawer
 import { BRANCHES, formatETB, getProductById, getTotalStock } from '../data/products.js';
 import { t } from '../data/i18n.js';
-import { ICONS } from './hud.js';
+import { ICONS, escapeHtml } from './hud.js';
+
+const DEFAULT_COLOR = { id: 'default', name: 'Standard', hex: '#4b5159', priceDelta: 0 };
+const DEFAULT_OPTION = { id: 'std', label: 'Standard Spec', priceDelta: 0 };
+
+function safeHex(raw) {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : '#4b5159';
+}
 
 export function renderInspector(container, state, engine, actions) {
   const product = state.selectedProductId ? getProductById(state.selectedProductId) : null;
@@ -12,13 +20,19 @@ export function renderInspector(container, state, engine, actions) {
   }
 
   const { lang, currency } = state;
+  const colors = Array.isArray(product.colors) && product.colors.length > 0 ? product.colors : [DEFAULT_COLOR];
+  const options = Array.isArray(product.options) && product.options.length > 0 ? product.options : [DEFAULT_OPTION];
+  const specs = product.specs && typeof product.specs === 'object' ? product.specs : {};
+  const reviews = Array.isArray(product.reviews) ? product.reviews : [];
+  const stockMap = product.stock && typeof product.stock === 'object' ? product.stock : {};
+
   const sel = state.productSelections[product.id] || {
-    colorId: product.colors[0].id,
-    optionId: product.options[0].id,
+    colorId: colors[0].id,
+    optionId: options[0].id,
   };
-  const chosenColor = product.colors.find((c) => c.id === sel.colorId) || product.colors[0];
-  const chosenOption = product.options.find((o) => o.id === sel.optionId) || product.options[0];
-  const unitPrice = product.price + (chosenColor.priceDelta || 0) + (chosenOption.priceDelta || 0);
+  const chosenColor = colors.find((c) => c.id === sel.colorId) || colors[0];
+  const chosenOption = options.find((o) => o.id === sel.optionId) || options[0];
+  const unitPrice = Math.max(0, (Number(product.price) || 0) + (Number(chosenColor.priceDelta) || 0) + (Number(chosenOption.priceDelta) || 0));
   const totalStock = getTotalStock(product);
   const isWished = state.wishlist.includes(product.id);
   const isCompared = state.compareIds.includes(product.id);
@@ -45,8 +59,8 @@ export function renderInspector(container, state, engine, actions) {
     <div class="inspector-inner">
       <div class="inspector-head">
         <div>
-          <span class="sku-line">${product.brand} · ${product.sku}${product.badge ? ` · <strong>${product.badge}</strong>` : ''}</span>
-          <h2>${product.name}</h2>
+          <span class="sku-line">${escapeHtml(product.brand)} · ${escapeHtml(product.sku)}${product.badge ? ` · <strong>${escapeHtml(product.badge)}</strong>` : ''}</span>
+          <h2>${escapeHtml(product.name)}</h2>
         </div>
         <button class="icon-btn" id="insp-close" aria-label="Close inspector">${ICONS.close}</button>
       </div>
@@ -67,7 +81,7 @@ export function renderInspector(container, state, engine, actions) {
           </span>
         </div>
 
-        <p class="insp-desc">${product.shortDesc}</p>
+        <p class="insp-desc">${escapeHtml(product.shortDesc)}</p>
 
         <!-- Live 3D Studio Controls -->
         <div class="insp-section">
@@ -77,8 +91,8 @@ export function renderInspector(container, state, engine, actions) {
               ${ICONS.cube}<span>${t(lang, 'turntable')}</span>
             </button>
             ${availableActions.map((act) => `
-              <button class="chip-btn ${isActionActive(act) ? 'active' : ''}" data-3d-action="${act}" id="btn-3d-${act}">
-                <span>${actionLabels[act] || act}</span>
+              <button class="chip-btn ${isActionActive(act) ? 'active' : ''}" data-3d-action="${escapeHtml(act)}" id="btn-3d-${escapeHtml(act)}">
+                <span>${escapeHtml(actionLabels[act] || act)}</span>
               </button>
             `).join('')}
           </div>
@@ -86,16 +100,16 @@ export function renderInspector(container, state, engine, actions) {
 
         <!-- Finish / Live 3D Color Swatches -->
         <div class="insp-section">
-          <div class="section-label">${t(lang, 'finish')}: <strong>${chosenColor.name}</strong></div>
+          <div class="section-label">${t(lang, 'finish')}: <strong>${escapeHtml(chosenColor.name)}</strong></div>
           <div class="swatch-row">
-            ${product.colors.map((c) => `
+            ${colors.map((c) => `
               <button
                 class="swatch-btn ${c.id === chosenColor.id ? 'active' : ''}"
-                data-color-id="${c.id}"
-                title="${c.name}${c.priceDelta ? ` (+${formatETB(c.priceDelta, currency)})` : ''}"
+                data-color-id="${escapeHtml(c.id)}"
+                title="${escapeHtml(c.name)}${c.priceDelta ? ` (+${formatETB(c.priceDelta, currency)})` : ''}"
               >
-                <span class="swatch-dot" style="background:${c.hex}"></span>
-                <span class="swatch-name">${c.name}</span>
+                <span class="swatch-dot" style="background:${safeHex(c.hex)}"></span>
+                <span class="swatch-name">${escapeHtml(c.name)}</span>
               </button>
             `).join('')}
           </div>
@@ -103,17 +117,20 @@ export function renderInspector(container, state, engine, actions) {
 
         <!-- Spec Configuration -->
         <div class="insp-section">
-          <div class="section-label">${product.optionsLabel || t(lang, 'config')}</div>
+          <div class="section-label">${escapeHtml(product.optionsLabel || t(lang, 'config'))}</div>
           <div class="option-list">
-            ${product.options.map((opt) => `
-              <button
-                class="option-btn ${opt.id === chosenOption.id ? 'active' : ''}"
-                data-option-id="${opt.id}"
-              >
-                <span>${opt.label}</span>
-                <em>${opt.priceDelta === 0 ? 'Included' : (opt.priceDelta > 0 ? '+' : '') + formatETB(opt.priceDelta, currency)}</em>
-              </button>
-            `).join('')}
+            ${options.map((opt) => {
+              const delta = Number(opt.priceDelta) || 0;
+              return `
+                <button
+                  class="option-btn ${opt.id === chosenOption.id ? 'active' : ''}"
+                  data-option-id="${escapeHtml(opt.id)}"
+                >
+                  <span>${escapeHtml(opt.label)}</span>
+                  <em>${delta === 0 ? 'Included' : (delta > 0 ? '+' : '') + formatETB(delta, currency)}</em>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -122,10 +139,10 @@ export function renderInspector(container, state, engine, actions) {
           <div class="section-label">${t(lang, 'availability')}</div>
           <div class="branch-list">
             ${BRANCHES.map((b) => {
-              const qty = product.stock[b.id] || 0;
+              const qty = Math.max(0, Number(stockMap[b.id]) || 0);
               return `
                 <div class="branch-row">
-                  <span>${lang === 'am' ? b.nameAm : b.name}</span>
+                  <span>${escapeHtml(lang === 'am' ? b.nameAm : b.name)}</span>
                   <strong class="${qty > 0 ? 'qty-ok' : 'qty-zero'}">${qty > 0 ? `${qty} avail.` : 'Order'}</strong>
                 </div>
               `;
@@ -137,26 +154,29 @@ export function renderInspector(container, state, engine, actions) {
         <div class="insp-section">
           <div class="section-label">${t(lang, 'specs')}</div>
           <dl class="specs-grid">
-            ${Object.entries(product.specs).map(([k, v]) => `
-              <div class="spec-row"><dt>${k}</dt><dd>${v}</dd></div>
+            ${Object.entries(specs).map(([k, v]) => `
+              <div class="spec-row"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>
             `).join('')}
-            <div class="spec-row"><dt>${t(lang, 'warranty')}</dt><dd>${product.warranty}</dd></div>
+            <div class="spec-row"><dt>${t(lang, 'warranty')}</dt><dd>${escapeHtml(product.warranty)}</dd></div>
           </dl>
         </div>
 
         <!-- Reviews -->
         <div class="insp-section">
-          <div class="section-label">${t(lang, 'reviews')} · ★ ${product.rating} (${product.reviewsCount})</div>
+          <div class="section-label">${t(lang, 'reviews')} · ★ ${Number(product.rating ?? 0).toFixed(1)} (${Math.max(0, Number(product.reviewsCount) || 0)})</div>
           <div class="review-list">
-            ${product.reviews.map((r) => `
-              <div class="review-item">
-                <div class="review-top">
-                  <strong>${r.author}</strong>
-                  <span class="muted">${r.city} · ${'★'.repeat(r.rating)}</span>
+            ${reviews.map((r) => {
+              const stars = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
+              return `
+                <div class="review-item">
+                  <div class="review-top">
+                    <strong>${escapeHtml(r.author)}</strong>
+                    <span class="muted">${escapeHtml(r.city)} · ${'★'.repeat(stars)}</span>
+                  </div>
+                  <p>${escapeHtml(r.text)}</p>
                 </div>
-                <p>${r.text}</p>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
       </div>
