@@ -428,11 +428,12 @@ export async function updateProductInCloud(product) {
   const user = await ensureSignedIn();
   if (!isAdminUser(user)) throw new Error('Admin access required');
   const payload = buildProductPayload(product, false);
+  const { id, createdAt: _createdAt, ...updateFields } = payload;
   try {
-    await setDoc(doc(db, 'products', payload.id), payload, { merge: true });
+    await updateDoc(doc(db, 'products', id), updateFields);
     return payload;
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `products/${payload.id}`);
+    handleFirestoreError(err, OperationType.UPDATE, `products/${id}`);
   }
 }
 
@@ -486,7 +487,12 @@ export async function seedCatalogToCloud(defaultProducts) {
       const normalizedId = String(p.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
       const exists = existingIds.has(normalizedId);
       const payload = buildProductPayload(p, !exists);
-      batch.set(doc(db, 'products', payload.id), payload, exists ? { merge: true } : undefined);
+      if (exists) {
+        const { id, createdAt: _createdAt, ...updateFields } = payload;
+        batch.update(doc(db, 'products', id), updateFields);
+      } else {
+        batch.set(doc(db, 'products', payload.id), payload);
+      }
     });
     await batch.commit();
   } catch (err) {
