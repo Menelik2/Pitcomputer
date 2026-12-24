@@ -214,7 +214,7 @@ export function renderAdminModal(modal, state, actions) {
           oldPrice: '',
           warranty: '1 Year Pitory Official Warranty',
           shortDesc: '',
-          stock: { bole: 5, piassa: 2, megenagna: 2 },
+          stock: { bahirdar: 5 },
           colors: [{ id: 'titanium', name: 'Space Gray', hex: '#4b5159', priceDelta: 0 }],
           optionsLabel: 'Configuration',
           options: [{ id: 'std', label: 'Standard Spec', priceDelta: 0 }],
@@ -411,20 +411,10 @@ export function renderAdminModal(modal, state, actions) {
           </label>
         </div>
 
-        <div class="form-row-3">
-          <label class="field-block">
-            <span>Stock: Bole *</span>
-            <input type="number" id="af-bole" required min="0" max="10000" value="${Number(p.stock?.bole ?? 0)}" />
-          </label>
-          <label class="field-block">
-            <span>Stock: Piassa *</span>
-            <input type="number" id="af-piassa" required min="0" max="10000" value="${Number(p.stock?.piassa ?? 0)}" />
-          </label>
-          <label class="field-block">
-            <span>Stock: Megenagna *</span>
-            <input type="number" id="af-megenagna" required min="0" max="10000" value="${Number(p.stock?.megenagna ?? 0)}" />
-          </label>
-        </div>
+        <label class="field-block">
+          <span>Stock: Bahir Dar *</span>
+          <input type="number" id="af-bahirdar" required min="0" max="10000" value="${getTotalStock(p)}" />
+        </label>
 
         <div class="form-row-3">
           <label class="field-block">
@@ -473,7 +463,7 @@ export function renderAdminModal(modal, state, actions) {
       </div>
 
       <div class="adm-section">
-        <div class="section-label">Inventory by Category (Addis Branches)</div>
+        <div class="section-label">Inventory by Category (Bahir Dar)</div>
         <div class="adm-bars">
           ${byCat.map((c) => `
             <div class="adm-bar-row">
@@ -538,7 +528,7 @@ export function renderAdminModal(modal, state, actions) {
                   <strong>${escapeHtml(p.name)}</strong>
                   ${p.badge ? `<span class="pcard-badge">${escapeHtml(p.badge)}</span>` : ''}
                 </div>
-                <div class="muted">${escapeHtml(p.brand)} · ${escapeHtml(p.sku)} · ${escapeHtml(p.category)} · Stock: B:${p.stock?.bole ?? 0} / P:${p.stock?.piassa ?? 0} / M:${p.stock?.megenagna ?? 0} (${total})</div>
+                <div class="muted">${escapeHtml(p.brand)} · ${escapeHtml(p.sku)} · ${escapeHtml(p.category)} · Bahir Dar Stock: ${total}</div>
               </div>
               <div class="adm-item-right">
                 <span class="adm-price">${formatETB(p.price, currency)}</span>
@@ -616,10 +606,10 @@ export function renderAdminModal(modal, state, actions) {
         <div class="adm-item">
           <div class="adm-item-main">
             <strong>${escapeHtml(p.name)}</strong>
-            <div class="muted">Bole: ${p.stock?.bole ?? 0} · Piassa: ${p.stock?.piassa ?? 0} · Megenagna: ${p.stock?.megenagna ?? 0} (Total: ${getTotalStock(p)})</div>
+            <div class="muted">Bahir Dar Stock: ${getTotalStock(p)}</div>
           </div>
           <div class="adm-btns">
-            <button class="btn-primary sm" data-restock="${escapeHtml(p.id)}">+5 Bole</button>
+            <button class="btn-primary sm" data-restock="${escapeHtml(p.id)}">+5 Bahir Dar</button>
             <button class="btn-outline sm" data-adm-edit="${escapeHtml(p.id)}">Edit</button>
           </div>
         </div>
@@ -980,9 +970,7 @@ export function renderAdminModal(modal, state, actions) {
         ? Number(oldPriceRaw)
         : null;
       const badge = modal.querySelector('#af-badge').value.trim() || null;
-      const bole = Math.max(0, Math.round(Number(modal.querySelector('#af-bole').value || 0)));
-      const piassa = Math.max(0, Math.round(Number(modal.querySelector('#af-piassa').value || 0)));
-      const megenagna = Math.max(0, Math.round(Number(modal.querySelector('#af-megenagna').value || 0)));
+      const bahirdar = Math.max(0, Math.round(Number(modal.querySelector('#af-bahirdar').value || 0)));
       const colorName = modal.querySelector('#af-color-name').value.trim() || 'Standard';
       const colorHex = modal.querySelector('#af-color-hex').value || '#4b5159';
       const warranty = modal.querySelector('#af-warranty').value.trim();
@@ -1050,7 +1038,7 @@ export function renderAdminModal(modal, state, actions) {
         oldPrice,
         warranty,
         shortDesc,
-        stock: { bole, piassa, megenagna },
+        stock: { bahirdar },
         colors: existingColors,
         placement,
         inspectOffset: orig?.inspectOffset || [1.65, 1.15, 2.0],
@@ -1196,14 +1184,14 @@ export function renderAdminModal(modal, state, actions) {
       if (b.disabled) return;
       b.disabled = true;
       try {
+        const target = PRODUCTS.find((p) => p.id === b.dataset.restock);
         if (actions.adminRestockBranch) {
-          await actions.adminRestockBranch(b.dataset.restock, 'bole', 5);
+          await actions.adminRestockBranch(b.dataset.restock, 'bahirdar', 5, target?.stock || null);
         } else {
-          const target = PRODUCTS.find((p) => p.id === b.dataset.restock);
           if (!target) return;
           const updated = {
             ...JSON.parse(JSON.stringify(target)),
-            stock: { ...target.stock, bole: (Number(target.stock?.bole) || 0) + 5 },
+            stock: { bahirdar: getTotalStock(target) + 5 },
           };
           await actions.adminSaveProduct(updated, false);
         }

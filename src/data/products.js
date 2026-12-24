@@ -19,9 +19,7 @@ export const STORE_INFO = {
 };
 
 export const BRANCHES = [
-  { id: 'bole', name: 'Bole Medhanialem Flagship', nameAm: 'ቦሌ መድኃኔዓለም ዋና ቅርንጫፍ', area: 'Addis Ababa' },
-  { id: 'piassa', name: 'Piassa Tech Hub', nameAm: 'ፒያሳ ቴክኖሎጂ ማዕከል', area: 'Addis Ababa' },
-  { id: 'megenagna', name: 'Megenagna Zefmesh Mall', nameAm: 'መገናኛ ዘፍመሽ ሞል', area: 'Addis Ababa' },
+  { id: 'bahirdar', name: 'Bahir Dar Main Store', nameAm: 'ባህር ዳር ዋና ቅርንጫፍ', area: 'Bahir Dar' },
 ];
 
 export const DELIVERY_ZONES = [
@@ -185,7 +183,7 @@ export const PRODUCTS = [
       Weight: '1.85 kg · CNC Aluminum',
       Ports: '2× Thunderbolt 4, HDMI 2.1, SD UHS-II, Wi-Fi 6E',
     },
-    stock: { bole: 7, piassa: 3, megenagna: 2 },
+    stock: { bahirdar: 12 },
     reviews: [
       { author: 'Dawit Bekele', city: 'Bole, Addis', rating: 5, text: 'Runs AutoCAD, Revit, and Lumion without breaking a sweat. OLED screen is unreal.' },
       { author: 'Sara Tadesse', city: 'Kazanchis', rating: 5, text: 'Picked up at Bole Medhanialem branch. Staff set up everything cleanly in 20 minutes.' },
@@ -227,7 +225,7 @@ export const PRODUCTS = [
       Weight: '1.51 kg · 11.5 mm thin',
       Camera: '1080p FaceTime HD + 6-Speaker Audio',
     },
-    stock: { bole: 9, piassa: 4, megenagna: 5 },
+    stock: { bahirdar: 18 },
     reviews: [
       { author: 'Yonas Girma', city: 'Sarbet', rating: 5, text: 'Power outages don’t matter when your laptop actually lasts two full workdays.' },
     ],
@@ -266,7 +264,7 @@ export const PRODUCTS = [
       Cooling: 'Tri-Fan + Conductonaut Liquid Metal',
       Keyboard: 'Per-Key RGB Chiclet',
     },
-    stock: { bole: 5, piassa: 2, megenagna: 1 },
+    stock: { bahirdar: 8 },
     reviews: [
       { author: 'Biniyam Alemu', city: 'CMC, Addis', rating: 5, text: 'Unreal FPS in Warzone and super quiet in silent office mode.' },
     ],
@@ -303,7 +301,7 @@ export const PRODUCTS = [
       Battery: '56Wh · Rapid Charge 50% in 30m',
       Weight: '1.41 kg',
     },
-    stock: { bole: 18, piassa: 11, megenagna: 9 },
+    stock: { bahirdar: 38 },
     reviews: [
       { author: 'Mekdes Haile', city: 'Old Airport', rating: 5, text: 'We bought 15 units for our NGO office with official TIN VAT receipt.' },
     ],
@@ -339,7 +337,7 @@ export const PRODUCTS = [
       Keyboard: 'Legendary ThinkPad + TrackPoint',
       OS: 'Windows 11 Pro',
     },
-    stock: { bole: 6, piassa: 3, megenagna: 2 },
+    stock: { bahirdar: 11 },
     reviews: [
       { author: 'Natnael Kebede', city: '4 Kilo', rating: 5, text: 'Best keyboard for coding in Ethiopia, period. Zero flex.' },
     ],
@@ -379,7 +377,7 @@ export const PRODUCTS = [
       PSU: '1000W 80+ Gold Modular',
       Included: '34" Curved WQHD 144Hz Ultrawide Monitor',
     },
-    stock: { bole: 3, piassa: 1, megenagna: 0 },
+    stock: { bahirdar: 4 },
     reviews: [
       { author: 'Robel Tesfaye', city: 'Bole Atlas', rating: 5, text: 'Built for our architecture studio. Renders 4K scenes in seconds.' },
     ],
@@ -414,7 +412,7 @@ export const PRODUCTS = [
       Included: 'Dell KB216 Keyboard + MS116 Mouse',
       Ports: 'USB-C, DisplayPort, HDMI, Gigabit RJ45',
     },
-    stock: { bole: 22, piassa: 14, megenagna: 10 },
+    stock: { bahirdar: 46 },
     reviews: [
       { author: 'Elias Mengistu', city: 'Piassa', rating: 5, text: 'Reliable, quiet, and great bulk discount for accounting teams.' },
     ],
@@ -452,7 +450,7 @@ export const PRODUCTS = [
       Connectivity: 'USB-C (90W PD), HDMI 2.0, DP 1.2, USB Hub',
       Ergonomics: 'Height, Tilt, Swivel, Pivot',
     },
-    stock: { bole: 11, piassa: 5, megenagna: 6 },
+    stock: { bahirdar: 22 },
     reviews: [
       { author: 'Hanna Worku', city: 'Bole', rating: 5, text: 'Charges my MacBook Air with one cable and looks razor sharp.' },
     ],
@@ -489,7 +487,7 @@ export const PRODUCTS = [
       Battery: '4000mAh (~3 weeks)',
       Keycaps: 'Double-Shot PBT OSA Profile',
     },
-    stock: { bole: 16, piassa: 8, megenagna: 7 },
+    stock: { bahirdar: 31 },
     reviews: [
       { author: 'Abel Solomon', city: 'Ayat', rating: 5, text: 'Typing on this feels like butter compared to laptop keys.' },
     ],
@@ -523,7 +521,7 @@ export const PRODUCTS = [
       Scroll: 'MagSpeed Steel Wheel (1,000 lines/s)',
       Connectivity: 'Bluetooth Low Energy + Logi Bolt USB',
     },
-    stock: { bole: 20, piassa: 12, megenagna: 9 },
+    stock: { bahirdar: 41 },
     reviews: [
       { author: 'Kalkidan Mulu', city: 'Megenagna', rating: 5, text: 'Side scroll wheel for Excel sheets alone makes it worth every Birr.' },
     ],
@@ -559,7 +557,7 @@ export const PRODUCTS = [
       Audio: 'LDAC Hi-Res Wireless + 3.5mm Aux',
       Weight: '250g Soft-Fit Leather',
     },
-    stock: { bole: 8, piassa: 4, megenagna: 3 },
+    stock: { bahirdar: 15 },
     reviews: [
       { author: 'Nahom Fekadu', city: 'Kazanchis', rating: 5, text: 'Blocks Bole traffic noise completely during Zoom calls.' },
     ],
@@ -594,7 +592,7 @@ export const PRODUCTS = [
       Durability: 'IP65 Dust/Water + 3m Drop Resistant',
       HubPorts: 'HDMI 4K60, 100W PD, 2× USB-A, SD/microSD',
     },
-    stock: { bole: 14, piassa: 9, megenagna: 6 },
+    stock: { bahirdar: 29 },
     reviews: [
       { author: 'Mikiyas Dereje', city: 'Bole', rating: 5, text: 'Fastest way to back up 4K video shoots on set.' },
     ],
@@ -632,7 +630,7 @@ export const PRODUCTS = [
       DutyCycle: '80,000 pages / month',
       Display: '2.7" Color Touchscreen LCD',
     },
-    stock: { bole: 12, piassa: 7, megenagna: 5 },
+    stock: { bahirdar: 24 },
     reviews: [
       { author: 'Fikirte Abera', city: 'Mexico, Addis', rating: 5, text: 'Workhorse printer. Toner refills are super easy to find right in Bole.' },
     ],
@@ -667,7 +665,7 @@ export const PRODUCTS = [
       Functions: 'Color Print, Scan, Copy, Wi-Fi Direct, ADF',
       Mobile: 'Epson Smart Panel App (iOS / Android)',
     },
-    stock: { bole: 19, piassa: 10, megenagna: 8 },
+    stock: { bahirdar: 37 },
     reviews: [
       { author: 'Tekle Giorgis', city: 'Hawassa', rating: 5, text: 'Shipped to Hawassa in 2 days intact. Ink literally lasts all year.' },
     ],
@@ -702,7 +700,7 @@ export const PRODUCTS = [
       Interfaces: 'USB + Ethernet + Serial + Cash Drawer',
       Reliability: '70 Million Lines / 3M Auto-Cuts',
     },
-    stock: { bole: 15, piassa: 11, megenagna: 6 },
+    stock: { bahirdar: 32 },
     reviews: [
       { author: 'Selamawit Bekele', city: 'Bole Edna Mall', rating: 5, text: 'Runs non-stop in our coffee shop with zero paper jams.' },
     ],
@@ -739,7 +737,7 @@ export const PRODUCTS = [
       Ports: '1× 2.5G WAN/LAN, 1× 1G WAN/LAN, 3× 1G LAN',
       Security: 'WPA3 + HomeShield Parental & Threat Protection',
     },
-    stock: { bole: 17, piassa: 9, megenagna: 7 },
+    stock: { bahirdar: 33 },
     reviews: [
       { author: 'Yared Assefa', city: 'Summit, Addis', rating: 5, text: 'Full bars across all 3 floors of our house through stone walls.' },
     ],
@@ -774,7 +772,7 @@ export const PRODUCTS = [
       Mounting: '1U Rackmount Kit Included',
       Display: '1.3" LCM Touch Status Display',
     },
-    stock: { bole: 6, piassa: 4, megenagna: 2 },
+    stock: { bahirdar: 12 },
     reviews: [
       { author: 'Kidus Hailu', city: 'Wollo Sefer', rating: 5, text: 'Powers our entire office CCTV cameras and access points with zero downtime.' },
     ],
@@ -808,7 +806,7 @@ export const PRODUCTS = [
       Power: '802.3at PoE+ (Single Ethernet Cable)',
       Weather: 'IP54 Indoor / Sheltered Outdoor',
     },
-    stock: { bole: 24, piassa: 11, megenagna: 8 },
+    stock: { bahirdar: 43 },
     reviews: [
       { author: 'Getachew Lemma', city: 'Bole Hotel Area', rating: 5, text: 'Installed 6 across our guesthouse. Seamless roaming on every floor.' },
     ],
@@ -869,5 +867,6 @@ export function getProductById(id) {
 
 export function getTotalStock(product) {
   const s = product?.stock || {};
+  if (s.bahirdar != null) return Math.max(0, Number(s.bahirdar) || 0);
   return Math.max(0, Number(s.bole) || 0) + Math.max(0, Number(s.piassa) || 0) + Math.max(0, Number(s.megenagna) || 0);
 }

@@ -363,9 +363,16 @@ function buildProductPayload(p, isNew = false) {
     featured: !!p.featured,
     screenTheme: p.screenTheme ? String(p.screenTheme).trim().slice(0, 32) : null,
     stock: {
-      bole: clampInt(p.stock?.bole, 0, 10000, 0),
-      piassa: clampInt(p.stock?.piassa, 0, 10000, 0),
-      megenagna: clampInt(p.stock?.megenagna, 0, 10000, 0),
+      bahirdar: p.stock?.bahirdar != null
+        ? clampInt(p.stock.bahirdar, 0, 10000, 0)
+        : clampInt(
+            (Number(p.stock?.bole) || 0) +
+              (Number(p.stock?.piassa) || 0) +
+              (Number(p.stock?.megenagna) || 0),
+            0,
+            10000,
+            0
+          ),
     },
     placement: p.placement && typeof p.placement === 'object'
       ? {
@@ -429,18 +436,30 @@ export async function updateProductInCloud(product) {
   }
 }
 
-export async function restockProductBranchInCloud(productId, branchId = 'bole', delta = 5) {
+export async function restockProductBranchInCloud(productId, branchId = 'bahirdar', delta = 5, currentStock = null) {
   const user = await ensureSignedIn();
   if (!isAdminUser(user)) throw new Error('Admin access required');
-  if (!['bole', 'piassa', 'megenagna'].includes(branchId)) {
-    throw new Error('Invalid branch ID');
+  if (branchId !== 'bahirdar') {
+    throw new Error('Only Bahir Dar stock branch is enabled');
   }
   const safeDelta = clampInt(delta, 1, 1000, 5);
   try {
-    await updateDoc(doc(db, 'products', productId), {
-      [`stock.${branchId}`]: increment(safeDelta),
-      updatedAt: serverTimestamp(),
-    });
+    const hasLegacy = currentStock && currentStock.bahirdar == null;
+    if (hasLegacy) {
+      const base =
+        Math.max(0, Number(currentStock.bole) || 0) +
+        Math.max(0, Number(currentStock.piassa) || 0) +
+        Math.max(0, Number(currentStock.megenagna) || 0);
+      await updateDoc(doc(db, 'products', productId), {
+        stock: { bahirdar: clampInt(base + safeDelta, 0, 10000, safeDelta) },
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(doc(db, 'products', productId), {
+        'stock.bahirdar': increment(safeDelta),
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `products/${productId}`);
   }

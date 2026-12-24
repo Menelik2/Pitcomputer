@@ -332,11 +332,10 @@ export function renderSupportModal(modal, state, onClose) {
             <p><strong>TIN:</strong> ${STORE_INFO.tin} (Official VAT Receipts)</p>
           </div>
           <div class="info-block">
-            <h4>Branches Across Addis Ababa</h4>
+            <h4>Store Location</h4>
             <ul class="clean-list">
-              <li>Bole Medhanialem Flagship (Same-day delivery hub)</li>
-              <li>Piassa Tech Hub (Spare parts, toners & repairs)</li>
-              <li>Megenagna Zefmesh Mall (Laptops & accessories)</li>
+              <li>Bahir Dar Main Store (Primary stock &amp; pickup hub)</li>
+              <li>Nationwide delivery available across Ethiopia</li>
             </ul>
           </div>
           <div class="info-block">

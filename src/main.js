@@ -6,6 +6,7 @@ import {
   PROMO_CODES,
   ZONES,
   getProductById,
+  getTotalStock,
   syncCatalogProducts,
 } from './data/products.js';
 import { t } from './data/i18n.js';
@@ -326,7 +327,7 @@ const actions = {
     renderInspector(inspectorEl, state, engine, actions);
   },
   addToCart(product, color, option, unitPrice, silent = false) {
-    const totalStock = Math.max(0, Number(product.stock?.bole) || 0) + Math.max(0, Number(product.stock?.piassa) || 0) + Math.max(0, Number(product.stock?.megenagna) || 0);
+    const totalStock = getTotalStock(product);
     if (totalStock <= 0) {
       showToast('This item is currently out of stock');
       return;
@@ -367,7 +368,7 @@ const actions = {
     if (delta > 0) {
       const p = getProductById(item.productId);
       const maxStock = p
-        ? Math.min(100, Math.max(0, Number(p.stock?.bole) || 0) + Math.max(0, Number(p.stock?.piassa) || 0) + Math.max(0, Number(p.stock?.megenagna) || 0))
+        ? Math.min(100, getTotalStock(p))
         : 100;
       if (item.qty >= maxStock) {
         showToast(`Maximum available quantity reached (${maxStock})`);
@@ -501,9 +502,9 @@ const actions = {
       showToast(`Updated: ${product.name}`, 'success');
     }
   },
-  async adminRestockBranch(productId, branchId = 'bole', delta = 5) {
-    await restockProductBranchInCloud(productId, branchId, delta);
-    showToast(`Added +${delta} units to ${branchId}`, 'success');
+  async adminRestockBranch(productId, branchId = 'bahirdar', delta = 5, currentStock = null) {
+    await restockProductBranchInCloud(productId, branchId, delta, currentStock);
+    showToast(`Added +${delta} units to Bahir Dar stock`, 'success');
   },
   async adminDeleteProduct(productId) {
     await deleteProductInCloud(productId);

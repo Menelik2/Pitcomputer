@@ -139,7 +139,7 @@ export function renderInspector(container, state, engine, actions) {
           <div class="section-label">${t(lang, 'availability')}</div>
           <div class="branch-list">
             ${BRANCHES.map((b) => {
-              const qty = Math.max(0, Number(stockMap[b.id]) || 0);
+              const qty = b.id === 'bahirdar' ? getTotalStock(product) : Math.max(0, Number(stockMap[b.id]) || 0);
               return `
                 <div class="branch-row">
                   <span>${escapeHtml(lang === 'am' ? b.nameAm : b.name)}</span>

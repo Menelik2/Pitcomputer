@@ -60,12 +60,19 @@ service cloud.firestore {
     }
 
     function isValidStock(stock) {
-      return stock is map
-        && stock.keys().hasAll(['bole', 'piassa', 'megenagna'])
-        && stock.keys().hasOnly(['bole', 'piassa', 'megenagna'])
-        && stock.bole is int && stock.bole >= 0 && stock.bole <= 10000
-        && stock.piassa is int && stock.piassa >= 0 && stock.piassa <= 10000
-        && stock.megenagna is int && stock.megenagna >= 0 && stock.megenagna <= 10000;
+      return stock is map && (
+        (
+          stock.keys().hasAll(['bahirdar'])
+          && stock.keys().hasOnly(['bahirdar'])
+          && stock.bahirdar is int && stock.bahirdar >= 0 && stock.bahirdar <= 10000
+        ) || (
+          stock.keys().hasAll(['bole', 'piassa', 'megenagna'])
+          && stock.keys().hasOnly(['bole', 'piassa', 'megenagna'])
+          && stock.bole is int && stock.bole >= 0 && stock.bole <= 10000
+          && stock.piassa is int && stock.piassa >= 0 && stock.piassa <= 10000
+          && stock.megenagna is int && stock.megenagna >= 0 && stock.megenagna <= 10000
+        )
+      );
     }
 
     function isValidCategory(cat) {
