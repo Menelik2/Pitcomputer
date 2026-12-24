@@ -2,7 +2,7 @@
 
 export const I18N = {
   en: {
-    brandSub: 'ADDIS ABABA · 3D SHOWROOM',
+    brandSub: 'BAHIR DAR · 3D SHOWROOM',
     searchPlaceholder: 'Search laptops, printers, routers…',
     catalog: 'Catalog',
     bundle: 'Bundle',
@@ -28,7 +28,7 @@ export const I18N = {
     finish: 'Finish',
     config: 'Configuration',
     specs: 'Specifications',
-    availability: 'Addis Branch Stock',
+    availability: 'Bahir Dar Store Stock',
     reviews: 'Customer Reviews',
     warranty: 'Warranty',
     interact3D: '3D Controls',
@@ -45,7 +45,7 @@ export const I18N = {
     free: 'FREE',
     checkout: 'Proceed to Checkout',
     emptyCart: 'Your cart is empty. Click any 3D device in the showroom or browse the catalog.',
-    promoPlaceholder: 'Promo code (PITORY10 / ADDIS5)',
+    promoPlaceholder: 'Promo code (PITORY10 / BDR5)',
     apply: 'Apply',
     checkoutTitle: 'Complete Your Order',
     fullName: 'Full Name',
@@ -64,7 +64,7 @@ export const I18N = {
     support: 'Showroom Info',
   },
   am: {
-    brandSub: 'አዲስ አበባ · የ3D ማሳያ',
+    brandSub: 'ባህር ዳር · የ3D ማሳያ',
     searchPlaceholder: 'ላፕቶፕ፣ ፕሪንተር፣ ራውተር ይፈልጉ…',
     catalog: 'ካታሎግ',
     bundle: 'ጥቅል',
@@ -90,7 +90,7 @@ export const I18N = {
     finish: 'ቀለም',
     config: 'ዝርዝር ምርጫ',
     specs: 'ቴክኒካዊ መረጃ',
-    availability: 'የአዲስ አበባ ቅርንጫፎች',
+    availability: 'የባህር ዳር ቅርንጫፍ ክምችት',
     reviews: 'የደንበኞች አስተያየት',
     warranty: 'ዋስትና',
     interact3D: 'የ3D መቆጣጠሪያ',
@@ -107,7 +107,7 @@ export const I18N = {
     free: 'ነፃ',
     checkout: 'ወደ ክፍያ ቀጥል',
     emptyCart: 'ጋሪዎ ባዶ ነው። ከ3D ማሳያው እቃ ይምረጡ ወይም ካታሎጉን ይመልከቱ።',
-    promoPlaceholder: 'የቅናሽ ኮድ (PITORY10 / ADDIS5)',
+    promoPlaceholder: 'የቅናሽ ኮድ (PITORY10 / BDR5)',
     apply: 'ተግብር',
     checkoutTitle: 'ትዕዛዝዎን ያጠናቅቁ',
     fullName: 'ሙሉ ስም',

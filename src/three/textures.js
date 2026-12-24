@@ -413,7 +413,7 @@ export function createScreenTexture(theme = 'creator') {
     ctx.fillRect(96, 0, 416, 26);
     const lines = [
       ['#7aa2f7', 'import', '#c0caf5', ' { Showroom } from ', '#9ece6a', '"./pitory3d"'],
-      ['#bb9af7', 'const', '#c0caf5', ' store = ', '#7dcfff', 'initAddisStore()'],
+      ['#bb9af7', 'const', '#c0caf5', ' store = ', '#7dcfff', 'initBahirDarStore()'],
       ['#565f89', '// Ethiopian Birr live pricing engine', '', '', '', ''],
       ['#bb9af7', 'export function', '#7aa2f7', ' formatETB(n) {', '', ''],
       ['#c0caf5', '  return `ETB ${n.toLocaleString()}`', '', '', '', ''],
@@ -490,7 +490,7 @@ export function createScreenTexture(theme = 'creator') {
     ctx.fillStyle = '#fff';
     ctx.font = '11px system-ui';
     ctx.fillText('Finder   File   Edit   View', 18, 13);
-    ctx.fillText('Addis Ababa 100%', 402, 13);
+    ctx.fillText('Bahir Dar 100%', 402, 13);
   } else if (theme === 'business') {
     ctx.fillStyle = '#f5f7fa';
     ctx.fillRect(0, 0, 512, 320);
@@ -507,7 +507,7 @@ export function createScreenTexture(theme = 'creator') {
     });
     ctx.fillStyle = '#475569';
     ctx.font = '12px system-ui';
-    ctx.fillText('Q1        Q2        Q3        Q4        Bole      Piassa    Growth', 46, 290);
+    ctx.fillText('Q1        Q2        Q3        Q4        BahirDar  Online    Growth', 46, 290);
   } else {
     // creator OLED
     const g = ctx.createLinearGradient(0, 0, 512, 320);

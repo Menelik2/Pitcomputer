@@ -134,7 +134,7 @@ export function renderInspector(container, state, engine, actions) {
           </div>
         </div>
 
-        <!-- Addis Ababa Branch Stock -->
+        <!-- Bahir Dar Store Stock -->
         <div class="insp-section">
           <div class="section-label">${t(lang, 'availability')}</div>
           <div class="branch-list">

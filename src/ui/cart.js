@@ -59,7 +59,7 @@ export function renderCartDrawer(container, state, actions) {
         <div class="modal-head">
           <div>
             <h2>${t(lang, 'cart')} (${itemCount})</h2>
-            <p class="muted">${STORE_INFO.name} · Addis Ababa</p>
+            <p class="muted">${STORE_INFO.name} · Bahir Dar</p>
           </div>
           <button class="icon-btn" id="cart-close">${ICONS.close}</button>
         </div>
@@ -228,11 +228,11 @@ export function renderCheckoutModal(modal, state, actions) {
                 </label>
                 <label class="field-block">
                   <span>${t(lang, 'address')} *</span>
-                  <input type="text" required maxlength="240" id="chk-address" placeholder="Bole Road, Friendship Bldg, Floor 3" value="${escapeHtml(form.address)}" />
+                  <input type="text" required maxlength="240" id="chk-address" placeholder="Kebele 14, Near Papyrus Hotel, Building 2" value="${escapeHtml(form.address)}" />
                 </label>
               ` : `
                 <label class="field-block">
-                  <span>Select Addis Ababa Branch</span>
+                  <span>Select Store Location</span>
                   <select class="select-input" id="chk-branch">
                     ${BRANCHES.map((b) => `<option value="${b.id}" ${form.branchId === b.id ? 'selected' : ''}>${escapeHtml(b.name)} (${escapeHtml(b.area)})</option>`).join('')}
                   </select>
@@ -345,10 +345,10 @@ export function renderCheckoutModal(modal, state, actions) {
       }
 
       // Enforce Cash on Delivery limits accurately
-      const isAddisZone = form.zoneId.startsWith('addis-');
+      const isBahirDarZone = form.zoneId.startsWith('bahirdar-');
       if (form.paymentId === 'cod') {
-        if (form.deliveryMode === 'delivery' && !isAddisZone) {
-          form.error = 'Cash on Delivery is available in Addis Ababa only. Please choose Telebirr, CBE Birr, or Bank Transfer.';
+        if (form.deliveryMode === 'delivery' && !isBahirDarZone) {
+          form.error = 'Cash on Delivery is available in Bahir Dar only. Please choose Telebirr, CBE Birr, or Bank Transfer.';
           paint(); return;
         }
         if (totals.grandTotal > 250000) {

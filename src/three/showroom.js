@@ -224,7 +224,7 @@ export function buildShowroom(scene) {
   group.add(tibebFrame2);
 
   // --- BACKLIT PITORY COMPUTER SIGNAGE (North Wall Center) ---
-  const mainSignTex = createSignTexture('PITORY COMPUTER', 'ፒቶሪ ኮምፒውተር · ADDIS ABABA', {
+  const mainSignTex = createSignTexture('PITORY COMPUTER', 'ፒቶሪ ኮምፒውተር · BAHIR DAR', {
     bg: '#14181e', fg: '#fbf6ec', accent: '#e5be6d', w: 1280, h: 300, fontSize: 80, showEmblem: true,
   });
   const signBack = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.56, 0.16), darkSlateMat);

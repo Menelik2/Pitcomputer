@@ -408,7 +408,7 @@ const actions = {
       state.promoCode = code;
       showToast(`Promo applied: ${PROMO_CODES[code].label}`, 'success');
     } else {
-      showToast('Invalid code — try PITORY10, ADDIS5, or BUNDLE5');
+      showToast('Invalid code — try PITORY10, BDR5, or BUNDLE5');
     }
     persistCart();
     renderCartDrawer(cartEl, state, actions);

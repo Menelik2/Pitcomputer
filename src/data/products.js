@@ -10,8 +10,8 @@ export const STORE_INFO = {
   mobile: '+251 91 124 8800',
   email: 'sales@pitorycomputer.et',
   telegram: '@PitoryComputerET',
-  address: 'Bole Medhanialem, Next to Edna Mall, Ground & 1st Floor, Addis Ababa',
-  addressAm: 'ቦሌ መድኃኔዓለም፣ ከኤድና ሞል ጎን፣ አዲስ አበባ',
+  address: 'Kebele 14, Near Papyrus Hotel, Bahir Dar, Ethiopia',
+  addressAm: 'ቀበሌ 14፣ ከፓፒረስ ሆቴል አጠገብ፣ ባህር ዳር፣ ኢትዮጵያ',
   hours: 'Mon–Sat: 8:30 AM – 8:00 PM · Sun: 10:00 AM – 5:00 PM',
   tin: '0048291734',
   usdRate: 128,
@@ -23,21 +23,21 @@ export const BRANCHES = [
 ];
 
 export const DELIVERY_ZONES = [
-  { id: 'addis-bole', city: 'Addis Ababa — Bole / Kazanchis / Sarbet', fee: 300, eta: 'Same day (2–4 hrs)', freeOver: 25000 },
-  { id: 'addis-piassa', city: 'Addis Ababa — Piassa / 4 Kilo / Arat Kilo', fee: 350, eta: 'Same day (3–5 hrs)', freeOver: 25000 },
-  { id: 'addis-cmc', city: 'Addis Ababa — CMC / Ayat / Megenagna / Summit', fee: 350, eta: 'Same day (3–5 hrs)', freeOver: 25000 },
-  { id: 'addis-other', city: 'Addis Ababa — Lebu / Jemo / Kaliti / Gurd Shola', fee: 450, eta: 'Same / Next day', freeOver: 35000 },
-  { id: 'adama', city: 'Adama (Nazret)', fee: 750, eta: '1–2 business days', freeOver: 80000 },
-  { id: 'hawassa', city: 'Hawassa', fee: 950, eta: '2 business days', freeOver: 100000 },
-  { id: 'bahirdar', city: 'Bahir Dar', fee: 1100, eta: '2–3 business days', freeOver: 120000 },
-  { id: 'diredawa', city: 'Dire Dawa', fee: 1150, eta: '2–3 business days', freeOver: 120000 },
+  { id: 'bahirdar-central', city: 'Bahir Dar — Kebele 14 / Papyrus / Peda', fee: 200, eta: 'Same day (1–3 hrs)', freeOver: 20000 },
+  { id: 'bahirdar-tana', city: 'Bahir Dar — Abay Mado / Giorgis / Tana', fee: 250, eta: 'Same day (2–4 hrs)', freeOver: 25000 },
+  { id: 'bahirdar-other', city: 'Bahir Dar — Poly / Belay Zeleke / Surrounding', fee: 350, eta: 'Same / Next day', freeOver: 30000 },
+  { id: 'gondar', city: 'Gondar', fee: 700, eta: '1–2 business days', freeOver: 75000 },
+  { id: 'addis', city: 'Addis Ababa', fee: 1000, eta: '2 business days', freeOver: 100000 },
+  { id: 'adama', city: 'Adama (Nazret)', fee: 1050, eta: '2–3 business days', freeOver: 110000 },
+  { id: 'hawassa', city: 'Hawassa', fee: 1150, eta: '2–3 business days', freeOver: 120000 },
+  { id: 'diredawa', city: 'Dire Dawa', fee: 1200, eta: '2–3 business days', freeOver: 120000 },
   { id: 'mekelle', city: 'Mekelle', fee: 1250, eta: '2–4 business days', freeOver: 140000 },
-  { id: 'gondar', city: 'Gondar / Jimma / Dessie', fee: 1200, eta: '3–4 business days', freeOver: 130000 },
+  { id: 'jimma-dessie', city: 'Jimma / Dessie / Debre Markos', fee: 1100, eta: '2–3 business days', freeOver: 120000 },
 ];
 
 export const PROMO_CODES = {
   PITORY10: { discount: 0.10, label: '10% Pitory Launch Discount' },
-  ADDIS5: { discount: 0.05, label: '5% Addis Ababa Express' },
+  BDR5: { discount: 0.05, label: '5% Bahir Dar Express' },
   BUNDLE5: { discount: 0.05, label: '5% Office Bundle Saving' },
 };
 
@@ -76,10 +76,10 @@ export const PAYMENT_METHODS = [
     id: 'cod',
     name: 'Cash on Delivery',
     nameAm: 'ሲደርስዎ ይክፈሉ',
-    subtitle: 'Inspect your device first, pay our courier (Addis only)',
+    subtitle: 'Inspect your device first, pay our courier (Bahir Dar only)',
     accountLabel: 'Verification',
-    accountValue: 'Available for orders up to ETB 250,000 in Addis',
-    badge: 'Addis Ababa',
+    accountValue: 'Available for orders up to ETB 250,000 in Bahir Dar',
+    badge: 'Bahir Dar',
     accent: '#1f2937',
   },
 ];
@@ -185,8 +185,8 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 12 },
     reviews: [
-      { author: 'Dawit Bekele', city: 'Bole, Addis', rating: 5, text: 'Runs AutoCAD, Revit, and Lumion without breaking a sweat. OLED screen is unreal.' },
-      { author: 'Sara Tadesse', city: 'Kazanchis', rating: 5, text: 'Picked up at Bole Medhanialem branch. Staff set up everything cleanly in 20 minutes.' },
+      { author: 'Dawit Bekele', city: 'Kebele 14, Bahir Dar', rating: 5, text: 'Runs AutoCAD, Revit, and Lumion without breaking a sweat. OLED screen is unreal.' },
+      { author: 'Sara Tadesse', city: 'Papyrus, Bahir Dar', rating: 5, text: 'Picked up at Bahir Dar Main Store. Staff set up everything cleanly in 20 minutes.' },
     ],
   },
 
@@ -204,7 +204,7 @@ export const PRODUCTS = [
     reviewsCount: 58,
     warranty: '1 Year Apple + Pitory Support',
     screenTheme: 'macos',
-    shortDesc: 'Whisper-quiet fanless design, 18-hour battery life ideal for Addis workdays, Liquid Retina display.',
+    shortDesc: 'Whisper-quiet fanless design, 18-hour battery life ideal for Bahir Dar workdays, Liquid Retina display.',
     placement: { position: [-9.2, 0.94, 0.8], rotation: [0, 0.55, 0], scale: 1.08 },
     inspectOffset: [1.55, 1.05, 1.8],
     colors: [
@@ -227,7 +227,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 18 },
     reviews: [
-      { author: 'Yonas Girma', city: 'Sarbet', rating: 5, text: 'Power outages don’t matter when your laptop actually lasts two full workdays.' },
+      { author: 'Yonas Girma', city: 'Peda, Bahir Dar', rating: 5, text: 'Power outages don’t matter when your laptop actually lasts two full workdays.' },
     ],
   },
   {
@@ -266,7 +266,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 8 },
     reviews: [
-      { author: 'Biniyam Alemu', city: 'CMC, Addis', rating: 5, text: 'Unreal FPS in Warzone and super quiet in silent office mode.' },
+      { author: 'Biniyam Alemu', city: 'Abay Mado, Bahir Dar', rating: 5, text: 'Unreal FPS in Warzone and super quiet in silent office mode.' },
     ],
   },
   {
@@ -280,7 +280,7 @@ export const PRODUCTS = [
     price: 124500,
     rating: 4.8,
     reviewsCount: 64,
-    warranty: '1 Year On-Site Addis Warranty',
+    warranty: '1 Year On-Site Bahir Dar Warranty',
     screenTheme: 'business',
     shortDesc: 'Built for NGOs, banks & enterprises in Ethiopia. MIL-STD durable chassis, fingerprint + IR camera, backlit keyboard.',
     placement: { position: [-9.2, 0.94, -2.5], rotation: [0, 0.72, 0], scale: 1.04 },
@@ -339,7 +339,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 11 },
     reviews: [
-      { author: 'Natnael Kebede', city: '4 Kilo', rating: 5, text: 'Best keyboard for coding in Ethiopia, period. Zero flex.' },
+      { author: 'Natnael Kebede', city: 'Poly, Bahir Dar', rating: 5, text: 'Best keyboard for coding in Ethiopia, period. Zero flex.' },
     ],
   },
 
@@ -379,7 +379,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 4 },
     reviews: [
-      { author: 'Robel Tesfaye', city: 'Bole Atlas', rating: 5, text: 'Built for our architecture studio. Renders 4K scenes in seconds.' },
+      { author: 'Robel Tesfaye', city: 'Kebele 14, Bahir Dar', rating: 5, text: 'Built for our architecture studio. Renders 4K scenes in seconds.' },
     ],
   },
   {
@@ -414,7 +414,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 46 },
     reviews: [
-      { author: 'Elias Mengistu', city: 'Piassa', rating: 5, text: 'Reliable, quiet, and great bulk discount for accounting teams.' },
+      { author: 'Elias Mengistu', city: 'Giorgis, Bahir Dar', rating: 5, text: 'Reliable, quiet, and great bulk discount for accounting teams.' },
     ],
   },
 
@@ -452,7 +452,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 22 },
     reviews: [
-      { author: 'Hanna Worku', city: 'Bole', rating: 5, text: 'Charges my MacBook Air with one cable and looks razor sharp.' },
+      { author: 'Hanna Worku', city: 'Tana, Bahir Dar', rating: 5, text: 'Charges my MacBook Air with one cable and looks razor sharp.' },
     ],
   },
   {
@@ -523,7 +523,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 41 },
     reviews: [
-      { author: 'Kalkidan Mulu', city: 'Megenagna', rating: 5, text: 'Side scroll wheel for Excel sheets alone makes it worth every Birr.' },
+      { author: 'Kalkidan Mulu', city: 'Kebele 16, Bahir Dar', rating: 5, text: 'Side scroll wheel for Excel sheets alone makes it worth every Birr.' },
     ],
   },
   {
@@ -559,7 +559,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 15 },
     reviews: [
-      { author: 'Nahom Fekadu', city: 'Kazanchis', rating: 5, text: 'Blocks Bole traffic noise completely during Zoom calls.' },
+      { author: 'Nahom Fekadu', city: 'Papyrus, Bahir Dar', rating: 5, text: 'Blocks city traffic noise completely during Zoom calls.' },
     ],
   },
   {
@@ -594,7 +594,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 29 },
     reviews: [
-      { author: 'Mikiyas Dereje', city: 'Bole', rating: 5, text: 'Fastest way to back up 4K video shoots on set.' },
+      { author: 'Mikiyas Dereje', city: 'Tana, Bahir Dar', rating: 5, text: 'Fastest way to back up 4K video shoots on set.' },
     ],
   },
 
@@ -612,7 +612,7 @@ export const PRODUCTS = [
     rating: 4.8,
     reviewsCount: 38,
     warranty: '1 Year On-Site Service',
-    shortDesc: 'Blazing 40 ppm duplex laser printer, scanner, copier & ADF with Wi-Fi Direct, Ethernet & low-cost toner support in Addis.',
+    shortDesc: 'Blazing 40 ppm duplex laser printer, scanner, copier & ADF with Wi-Fi Direct, Ethernet & low-cost toner support in Bahir Dar.',
     placement: { position: [5.4, 0.92, 5.4], rotation: [0, -0.5, 0], scale: 1.05 },
     inspectOffset: [1.55, 1.15, 1.85],
     colors: [
@@ -632,7 +632,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 24 },
     reviews: [
-      { author: 'Fikirte Abera', city: 'Mexico, Addis', rating: 5, text: 'Workhorse printer. Toner refills are super easy to find right in Bole.' },
+      { author: 'Fikirte Abera', city: 'Papyrus, Bahir Dar', rating: 5, text: 'Workhorse printer. Toner refills are super easy to find right in Bahir Dar.' },
     ],
   },
   {
@@ -702,7 +702,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 32 },
     reviews: [
-      { author: 'Selamawit Bekele', city: 'Bole Edna Mall', rating: 5, text: 'Runs non-stop in our coffee shop with zero paper jams.' },
+      { author: 'Selamawit Bekele', city: 'Kebele 14, Bahir Dar', rating: 5, text: 'Runs non-stop in our coffee shop with zero paper jams.' },
     ],
   },
 
@@ -729,7 +729,7 @@ export const PRODUCTS = [
     optionsLabel: 'Setup Option',
     options: [
       { id: 'std', label: 'Router + 2m Cat6 Patch Cable', priceDelta: 0 },
-      { id: 'install', label: 'With Addis On-Site Configuration', priceDelta: 3500 },
+      { id: 'install', label: 'With Bahir Dar On-Site Configuration', priceDelta: 3500 },
     ],
     specs: {
       Speeds: 'AX6600 Tri-Band (4804 + 1201 + 574 Mbps)',
@@ -739,7 +739,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 33 },
     reviews: [
-      { author: 'Yared Assefa', city: 'Summit, Addis', rating: 5, text: 'Full bars across all 3 floors of our house through stone walls.' },
+      { author: 'Yared Assefa', city: 'Abay Mado, Bahir Dar', rating: 5, text: 'Full bars across all 3 floors of our house through stone walls.' },
     ],
   },
   {
@@ -808,7 +808,7 @@ export const PRODUCTS = [
     },
     stock: { bahirdar: 43 },
     reviews: [
-      { author: 'Getachew Lemma', city: 'Bole Hotel Area', rating: 5, text: 'Installed 6 across our guesthouse. Seamless roaming on every floor.' },
+      { author: 'Getachew Lemma', city: 'Tana Waterfront, Bahir Dar', rating: 5, text: 'Installed 6 across our guesthouse. Seamless roaming on every floor.' },
     ],
   },
 ];

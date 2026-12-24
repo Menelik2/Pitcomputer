@@ -20,7 +20,7 @@
         "shortDesc": { "type": "string", "description": "Short marketing description", "maxLength": 600 },
         "featured": { "type": "boolean", "description": "Whether featured on the hero turntable" },
         "screenTheme": { "type": ["string", "null"], "description": "Optional 3D screen texture theme", "maxLength": 32 },
-        "stock": { "type": "object", "description": "Branch stock map { bole, piassa, megenagna }" },
+        "stock": { "type": "object", "description": "Branch stock map { bahirdar: int } (legacy { bole, piassa, megenagna } still read)" },
         "placement": { "type": "object", "description": "Optional 3D placement { position, rotation, scale }" },
         "inspectOffset": { "type": "array", "description": "Optional camera offset [x, y, z]" },
         "colors": { "type": "array", "description": "Finish swatches array" },

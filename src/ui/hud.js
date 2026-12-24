@@ -314,7 +314,7 @@ export function renderSupportModal(modal, state, onClose) {
         <div class="modal-head">
           <div>
             <h2>${STORE_INFO.name}</h2>
-            <p class="muted">${STORE_INFO.nameAm} · Addis Ababa</p>
+            <p class="muted">${STORE_INFO.nameAm} · Bahir Dar</p>
           </div>
           <button class="icon-btn" id="support-close">${ICONS.close}</button>
         </div>
