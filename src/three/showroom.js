@@ -43,12 +43,11 @@ export function buildShowroom(scene) {
     map: marble.map,
     roughnessMap: marble.roughnessMap,
     bumpMap: marble.bumpMap,
-    bumpScale: 0.008,
-    roughness: 0.16,
+    bumpScale: 0.006,
+    roughness: 0.18,
     metalness: 0.05,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.15,
+    clearcoat: 0.52,
+    clearcoatRoughness: 0.14,
   });
 
   const wallMat = new THREE.MeshStandardMaterial({
@@ -58,12 +57,11 @@ export function buildShowroom(scene) {
     metalness: 0.0,
   });
 
-  const counterTopMat = new THREE.MeshPhysicalMaterial({
+  const counterTopMat = new THREE.MeshStandardMaterial({
     color: '#6e8c92',
-    roughness: 0.2,
-    metalness: 0.1,
-    clearcoat: 0.62,
-    clearcoatRoughness: 0.14,
+    roughness: 0.22,
+    metalness: 0.16,
+    envMapIntensity: 1.15,
   });
 
   const flutedMat = new THREE.MeshStandardMaterial({
@@ -150,14 +148,13 @@ export function buildShowroom(scene) {
     roughness: 0.12,
   });
 
-  const showcaseGlassMat = new THREE.MeshPhysicalMaterial({
+  const showcaseGlassMat = new THREE.MeshStandardMaterial({
     color: '#e2f0f6',
     transparent: true,
     opacity: 0.14,
-    roughness: 0.04,
-    metalness: 0.16,
-    reflectivity: 0.9,
-    envMapIntensity: 1.25,
+    roughness: 0.06,
+    metalness: 0.28,
+    envMapIntensity: 1.2,
   });
 
   const rectAoMat = new THREE.MeshBasicMaterial({

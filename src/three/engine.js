@@ -63,26 +63,10 @@ export class PitoryEngine {
     // Showroom
     this.showroom = buildShowroom(this.scene);
 
-    // Bake realistic one-shot interior reflections from the actual Bahir Dar showroom
-    // (zero per-frame GPU cost on iPhone Safari!)
+    // Fast, driver-safe studio reflections via RoomEnvironment (smooth 60fps on iPhone Safari)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    try {
-      const cubeRT = new THREE.WebGLCubeRenderTarget(128, {
-        type: THREE.UnsignedByteType,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-      });
-      const cubeCam = new THREE.CubeCamera(0.2, 40, cubeRT);
-      cubeCam.position.set(0, 2.35, 1.8);
-      if (this.showroom.motes) this.showroom.motes.visible = false;
-      cubeCam.update(this.renderer, this.scene);
-      if (this.showroom.motes) this.showroom.motes.visible = true;
-      this.scene.environment = pmrem.fromCubemap(cubeRT.texture).texture;
-      cubeRT.dispose();
-    } catch {
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    }
-    this.scene.environmentIntensity = 0.72;
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.68;
     pmrem.dispose();
 
     // Products map

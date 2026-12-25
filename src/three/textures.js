@@ -917,13 +917,15 @@ export function createContactShadowTexture(shape = 'rect') {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
   } else {
-    ctx.save();
-    ctx.filter = 'blur(18px)';
-    ctx.fillStyle = 'rgba(12, 18, 26, 0.52)';
-    ctx.beginPath();
-    ctx.roundRect(26, 26, 204, 204, 20);
-    ctx.fill();
-    ctx.restore();
+    // Layered soft rounded rectangles (works on all iOS Safari versions without ctx.filter)
+    for (let i = 0; i < 14; i++) {
+      const pad = 6 + i * 3.2;
+      const rad = Math.max(8, 34 - i * 1.4);
+      ctx.fillStyle = `rgba(12, 18, 26, ${(0.065 + (i / 14) * 0.035).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, 256 - pad * 2, 256 - pad * 2, rad);
+      ctx.fill();
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
