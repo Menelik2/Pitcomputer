@@ -17,13 +17,21 @@ import {
   getTableById,
   radToDeg,
 } from '../data/placement.js';
+import {
+  CABINET_ITEMS,
+  CABINET_MODEL_TYPE,
+  isCabinetItem,
+  isCabinetSavedInCloud,
+  stripCabinetLocalFields,
+} from '../data/cabinetItems.js';
 import { ADMIN_EMAIL, isAdminUser } from '../firebase.js';
 import { ICONS, escapeHtml } from './hud.js';
 
 let ui = {
-  tab: 'products', // 'overview' | 'products' | 'orders' | 'lowstock'
+  tab: 'products', // 'overview' | 'products' | 'cabinets' | 'orders' | 'lowstock'
   search: '',
   category: 'all',
+  cabinetWall: 'all',
   orderStatus: 'all',
   editingProduct: null, // null | 'new' | product object
   confirmDeleteId: null,
@@ -35,6 +43,7 @@ let ui = {
   draftPlacement: null, // { tableId, slotId, x, y, z, rotDeg, scale }
   placementTouched: false,
   confirmSeed: false,
+  returnToInspector: false,
 };
 
 export function resetAdminUi() {
@@ -47,6 +56,19 @@ export function resetAdminUi() {
   ui.imageCleared = false;
   ui.draftPlacement = null;
   ui.placementTouched = false;
+  ui.returnToInspector = false;
+}
+
+export function openAdminEditProduct(product, { returnToInspector = false } = {}) {
+  if (!product) return;
+  ui.tab = isCabinetItem(product) ? 'cabinets' : 'products';
+  ui.editingProduct = JSON.parse(JSON.stringify(product));
+  ui.error = '';
+  ui.uploadedImageData = null;
+  ui.imageCleared = false;
+  ui.draftPlacement = null;
+  ui.placementTouched = false;
+  ui.returnToInspector = !!returnToInspector;
 }
 
 export function isAdminEditing() {
@@ -230,6 +252,9 @@ export function renderAdminModal(modal, state, actions) {
       : '';
     const isGlbModel = p.modelType === 'custom-glb';
     const isPhotoStand = p.modelType === 'photo-stand';
+    const isCabinet = !isNew && isCabinetItem(p);
+    const cabMeta = isCabinet ? p.cabinetMeta : null;
+    const cabSaved = isCabinet ? isCabinetSavedInCloud(p.id) : false;
 
     if (!ui.draftPlacement) {
       if (isNew) {
@@ -259,20 +284,28 @@ export function renderAdminModal(modal, state, actions) {
       }
     }
     const dp = ui.draftPlacement;
-    const initOccupant = findOccupantAt([dp.x, dp.y, dp.z], PRODUCTS, isNew ? null : p.id, 0.72);
+    const initOccupant = isCabinet ? null : findOccupantAt([dp.x, dp.y, dp.z], PRODUCTS, isNew ? null : p.id, 0.72);
+    const specEntries = p.specs && typeof p.specs === 'object' ? Object.entries(p.specs) : [];
 
     return `
       <form id="adm-product-form" class="adm-form">
         <div class="adm-form-head">
-          <h3>${isNew ? 'Create New Product' : `Edit: ${escapeHtml(p.name)}`}</h3>
-          <button type="button" class="btn-outline sm" id="adm-cancel-edit">Back to List</button>
+          <h3>${isNew ? 'Create New Product' : isCabinet ? `Edit Shelf Device: ${escapeHtml(p.name)}` : `Edit: ${escapeHtml(p.name)}`}</h3>
+          <button type="button" class="btn-outline sm" id="adm-cancel-edit">${ui.returnToInspector ? 'Back to 3D View' : 'Back to List'}</button>
         </div>
+
+        ${cabMeta ? `
+          <div class="adm-cab-banner">
+            <strong>${escapeHtml(cabMeta.wallLabel)} · ${escapeHtml(cabMeta.bayLabel)} · ${escapeHtml(cabMeta.shelfLabel)}</strong>
+            <span class="cab-status-chip ${cabSaved ? 'saved' : 'default'}">${cabSaved ? 'Saved in Cloud' : 'Default Info'}</span>
+          </div>
+        ` : ''}
 
         ${ui.error ? `<div class="form-error" role="alert">${escapeHtml(ui.error)}</div>` : ''}
 
         <div class="form-row-2">
           <label class="field-block">
-            <span>Product Name *</span>
+            <span>${isCabinet ? 'Device Name *' : 'Product Name *'}</span>
             <input type="text" id="af-name" required maxlength="120" placeholder="Dell XPS 15 OLED" value="${escapeHtml(p.name)}" />
           </label>
           <label class="field-block">
@@ -299,12 +332,20 @@ export function renderAdminModal(modal, state, actions) {
               ${CATEGORIES.filter((c) => c.id !== 'all').map((c) => `<option value="${c.id}" ${p.category === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
             </select>
           </label>
-          <label class="field-block">
-            <span>3D Showroom Model *</span>
-            <select class="select-input" id="af-model">
-              ${MODEL_TYPES.map((m) => `<option value="${m.id}" ${p.modelType === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
-            </select>
-          </label>
+          ${isCabinet ? `
+            <input type="hidden" id="af-model" value="${CABINET_MODEL_TYPE}" />
+            <label class="field-block">
+              <span>Display Location</span>
+              <input type="text" value="Wall Cabinet (Fixed Shelf)" readonly />
+            </label>
+          ` : `
+            <label class="field-block">
+              <span>3D Showroom Model *</span>
+              <select class="select-input" id="af-model">
+                ${MODEL_TYPES.map((m) => `<option value="${m.id}" ${p.modelType === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}
+              </select>
+            </label>
+          `}
         </div>
 
         <div class="adm-3d-box">
@@ -336,6 +377,7 @@ export function renderAdminModal(modal, state, actions) {
           </div>
         </div>
 
+        ${!isCabinet ? `
         <div class="adm-3d-box" id="adm-placement-box">
           <div class="adm-3d-head">
             <span>3D Showroom Placement &amp; Rotation</span>
@@ -395,6 +437,7 @@ export function renderAdminModal(modal, state, actions) {
             </div>
           </details>
         </div>
+        ` : ''}
 
         <div class="form-row-3">
           <label class="field-block">
@@ -416,6 +459,7 @@ export function renderAdminModal(modal, state, actions) {
           <input type="number" id="af-bahirdar" required min="0" max="10000" value="${getTotalStock(p)}" />
         </label>
 
+        ${!isCabinet ? `
         <div class="form-row-3">
           <label class="field-block">
             <span>Primary Finish Name</span>
@@ -430,11 +474,36 @@ export function renderAdminModal(modal, state, actions) {
             <input type="text" id="af-warranty" required maxlength="120" value="${escapeHtml(p.warranty)}" />
           </label>
         </div>
+        ` : `
+        <input type="hidden" id="af-color-name" value="${escapeHtml(primaryColor.name)}" />
+        <input type="hidden" id="af-color-hex" value="${escapeHtml(primaryColor.hex || '#4b5159')}" />
+        <label class="field-block">
+          <span>Warranty *</span>
+          <input type="text" id="af-warranty" required maxlength="120" value="${escapeHtml(p.warranty)}" />
+        </label>
+        `}
 
         <label class="field-block">
           <span>Short Description *</span>
           <textarea id="af-desc" required maxlength="600" rows="3" class="text-area">${escapeHtml(p.shortDesc)}</textarea>
         </label>
+
+        <div class="adm-3d-box" id="adm-specs-box">
+          <div class="adm-3d-head">
+            <span>Device Specifications (Key → Value)</span>
+            <button type="button" class="btn-outline sm" id="af-add-spec">+ Add Spec</button>
+          </div>
+          <div class="adm-specs-list" id="af-specs-list">
+            ${(specEntries.length > 0 ? specEntries : [['Model', '']]).map(([k, v]) => `
+              <div class="adm-spec-row">
+                <input type="text" class="spec-key-input" maxlength="40" placeholder="Spec name (e.g. RAM)" value="${escapeHtml(k)}" />
+                <input type="text" class="spec-val-input" maxlength="160" placeholder="Value (e.g. 16GB DDR4)" value="${escapeHtml(String(v ?? ''))}" />
+                <button type="button" class="btn-outline sm danger-text spec-del-btn" aria-label="Remove spec">${ICONS.trash}</button>
+              </div>
+            `).join('')}
+          </div>
+          <span class="adm-helper">Add details like Model, Resolution, Ports, Speed, Size, or Condition.</span>
+        </div>
 
         <div class="adm-form-foot">
           <button type="button" class="btn-outline" id="adm-cancel-edit-2">Cancel</button>
@@ -551,6 +620,66 @@ export function renderAdminModal(modal, state, actions) {
     `;
   };
 
+  const renderCabinetsTab = () => {
+    const q = ui.search.trim().toLowerCase();
+    const list = CABINET_ITEMS.filter((item) => {
+      if (ui.cabinetWall !== 'all' && item.cabinetMeta?.wall !== ui.cabinetWall) return false;
+      if (q) {
+        const metaStr = `${item.cabinetMeta?.wallLabel || ''} ${item.cabinetMeta?.bayLabel || ''} ${item.cabinetMeta?.shelfLabel || ''}`.toLowerCase();
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.brand.toLowerCase().includes(q) ||
+          item.sku.toLowerCase().includes(q) ||
+          metaStr.includes(q)
+        );
+      }
+      return true;
+    });
+
+    return `
+      <div class="adm-toolbar">
+        <div class="cat-tabs compact-tabs">
+          <button class="tab-pill ${ui.cabinetWall === 'all' ? 'active' : ''}" data-cab-wall="all">All (${CABINET_ITEMS.length})</button>
+          <button class="tab-pill ${ui.cabinetWall === 'left' ? 'active' : ''}" data-cab-wall="left">West Wall (${CABINET_ITEMS.filter((i) => i.cabinetMeta?.wall === 'left').length})</button>
+          <button class="tab-pill ${ui.cabinetWall === 'right' ? 'active' : ''}" data-cab-wall="right">East Wall (${CABINET_ITEMS.filter((i) => i.cabinetMeta?.wall === 'right').length})</button>
+        </div>
+        <div class="search-wrap">
+          ${ICONS.search}
+          <input type="text" id="adm-cab-search" placeholder="Search shelf device, bay, brand…" value="${escapeHtml(ui.search)}" />
+        </div>
+      </div>
+
+      <p class="adm-helper" style="margin-bottom:10px">Tip: You can also tap any box, monitor, or tower directly inside the 3D glass cabinets and tap <strong>Edit Shelf Device Info</strong>.</p>
+
+      <div class="adm-list">
+        ${list.map((item) => {
+          const total = getTotalStock(item);
+          const saved = isCabinetSavedInCloud(item.id);
+          const m = item.cabinetMeta || {};
+          return `
+            <div class="adm-item">
+              <div class="adm-item-main">
+                <div class="adm-item-title">
+                  <strong>${escapeHtml(item.name)}</strong>
+                  <span class="cab-status-chip ${saved ? 'saved' : 'default'}">${saved ? 'Saved' : 'Default'}</span>
+                </div>
+                <div class="muted">${escapeHtml(m.wallLabel || '')} · ${escapeHtml(m.bayLabel || '')} · ${escapeHtml(m.shelfLabel || '')} · ${escapeHtml(item.brand)} · Stock: ${total}</div>
+              </div>
+              <div class="adm-item-right">
+                <span class="adm-price">${Number(item.price) > 0 ? formatETB(item.price, currency) : 'Ask'}</span>
+                <div class="adm-btns">
+                  <button class="btn-outline sm" data-adm-3d="${escapeHtml(item.id)}" title="Focus in 3D">${ICONS.cube}</button>
+                  <button class="btn-primary sm" data-cab-edit="${escapeHtml(item.id)}">Edit</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+        ${list.length === 0 ? `<div class="empty-state">No shelf devices match your filter.</div>` : ''}
+      </div>
+    `;
+  };
+
   const renderOrdersTab = () => {
     const list = adminOrders.filter((o) => ui.orderStatus === 'all' || (o.status || 'pending') === ui.orderStatus);
     return `
@@ -632,12 +761,13 @@ export function renderAdminModal(modal, state, actions) {
           <div class="cat-tabs">
             <button class="tab-pill ${ui.tab === 'overview' ? 'active' : ''}" data-adm-tab="overview">Overview</button>
             <button class="tab-pill ${ui.tab === 'products' ? 'active' : ''}" data-adm-tab="products">Products (${totalProducts})</button>
+            <button class="tab-pill ${ui.tab === 'cabinets' ? 'active' : ''}" data-adm-tab="cabinets">Cabinets (${CABINET_ITEMS.length})</button>
             <button class="tab-pill ${ui.tab === 'orders' ? 'active' : ''}" data-adm-tab="orders">Orders (${adminOrders.length})</button>
             <button class="tab-pill ${ui.tab === 'lowstock' ? 'active' : ''}" data-adm-tab="lowstock">Low Stock (${lowStockItems.length})</button>
           </div>
           <div class="modal-body">
             ${ui.error ? `<div class="form-error" style="margin-bottom:12px">${escapeHtml(ui.error)}</div>` : ''}
-            ${ui.tab === 'overview' ? renderOverview() : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'lowstock' ? renderLowStockTab() : renderProductsTab()}
+            ${ui.tab === 'overview' ? renderOverview() : ui.tab === 'cabinets' ? renderCabinetsTab() : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'lowstock' ? renderLowStockTab() : renderProductsTab()}
           </div>
         `}
       </div>
@@ -670,13 +800,44 @@ export function renderAdminModal(modal, state, actions) {
       ui.placementTouched = false;
     };
     const cancel = () => {
+      const goBackTo3D = ui.returnToInspector;
       ui.editingProduct = null;
       ui.error = '';
+      ui.returnToInspector = false;
       resetFormDrafts();
-      renderAdminModal(modal, state, actions);
+      if (goBackTo3D) {
+        actions.closeModal();
+      } else {
+        renderAdminModal(modal, state, actions);
+      }
     };
     modal.querySelector('#adm-cancel-edit').addEventListener('click', cancel);
     modal.querySelector('#adm-cancel-edit-2').addEventListener('click', cancel);
+
+    // Dynamic Specifications key/value editor
+    const specsListEl = modal.querySelector('#af-specs-list');
+    const addSpecBtn = modal.querySelector('#af-add-spec');
+    const bindSpecDelete = (btn) => {
+      btn.addEventListener('click', () => {
+        btn.closest('.adm-spec-row')?.remove();
+      });
+    };
+    specsListEl?.querySelectorAll('.spec-del-btn').forEach(bindSpecDelete);
+    if (addSpecBtn && specsListEl) {
+      addSpecBtn.addEventListener('click', () => {
+        if (specsListEl.querySelectorAll('.adm-spec-row').length >= 20) return;
+        const row = document.createElement('div');
+        row.className = 'adm-spec-row';
+        row.innerHTML = `
+          <input type="text" class="spec-key-input" maxlength="40" placeholder="Spec name (e.g. RAM)" value="" />
+          <input type="text" class="spec-val-input" maxlength="160" placeholder="Value (e.g. 16GB DDR4)" value="" />
+          <button type="button" class="btn-outline sm danger-text spec-del-btn" aria-label="Remove spec">${ICONS.trash}</button>
+        `;
+        specsListEl.appendChild(row);
+        bindSpecDelete(row.querySelector('.spec-del-btn'));
+        row.querySelector('.spec-key-input')?.focus();
+      });
+    }
 
     // Placement & rotation live controls (update DOM in-place so typed fields are never lost)
     const isNewForm = ui.editingProduct === 'new';
@@ -1004,6 +1165,17 @@ export function renderAdminModal(modal, state, actions) {
         existingColors.push({ id: slugify(colorName) || 'default', name: colorName, hex: colorHex, priceDelta: 0 });
       }
 
+      const isCabSave = modelType === CABINET_MODEL_TYPE || isCabinetItem(id);
+
+      const collectedSpecs = {};
+      modal.querySelectorAll('#af-specs-list .adm-spec-row').forEach((row) => {
+        const k = row.querySelector('.spec-key-input')?.value.trim().slice(0, 40) || '';
+        const v = row.querySelector('.spec-val-input')?.value.trim().slice(0, 160) || '';
+        if (k && v && Object.keys(collectedSpecs).length < 20) {
+          collectedSpecs[k] = v;
+        }
+      });
+
       const dp = ui.draftPlacement || {};
       const parseCoord = (el, fallback, lo, hi) => {
         const raw = el?.value?.trim() ?? '';
@@ -1017,21 +1189,21 @@ export function renderAdminModal(modal, state, actions) {
       const finalScale = Number.isFinite(Number(scaleSlider?.value)) ? Math.max(0.5, Math.min(2.0, Number(scaleSlider.value))) : Number(dp.scale || 1.05);
       const origRot = Array.isArray(orig?.placement?.rotation) && orig.placement.rotation.length === 3 ? orig.placement.rotation : [0, 0, 0];
 
-      const placement = {
+      const placement = isCabSave ? undefined : {
         position: [finalX, finalY, finalZ],
         rotation: [Number(origRot[0]) || 0, degToRad(finalRotDeg), Number(origRot[2]) || 0],
         scale: Number(finalScale.toFixed(2)),
       };
 
-      const payload = {
+      const payload = stripCabinetLocalFields({
         ...(orig || {}),
         id,
         sku,
         name,
         brand,
         category,
-        modelType,
-        modelUrl,
+        modelType: isCabSave ? CABINET_MODEL_TYPE : modelType,
+        modelUrl: isCabSave ? null : modelUrl,
         imageUrl,
         badge,
         price,
@@ -1040,24 +1212,38 @@ export function renderAdminModal(modal, state, actions) {
         shortDesc,
         stock: { bahirdar },
         colors: existingColors,
-        placement,
-        inspectOffset: orig?.inspectOffset || [1.65, 1.15, 2.0],
+        ...(isCabSave ? {} : {
+          placement,
+          inspectOffset: orig?.inspectOffset || [1.65, 1.15, 2.0],
+        }),
         optionsLabel: orig?.optionsLabel || 'Configuration',
         options: orig?.options?.length ? orig.options : [{ id: 'std', label: 'Standard Spec', priceDelta: 0 }],
-        specs: orig?.specs || { Category: category, Warranty: warranty },
+        specs: Object.keys(collectedSpecs).length > 0 ? collectedSpecs : { Warranty: warranty },
         reviews: orig?.reviews || [],
         rating: orig?.rating ?? 4.8,
         reviewsCount: orig?.reviewsCount ?? 0,
-      };
+      });
+      if (isCabSave) {
+        delete payload.placement;
+        delete payload.inspectOffset;
+      }
+
+      const shouldCreate = isCabSave ? !isCabinetSavedInCloud(id) : isNew;
+      const goBackTo3D = ui.returnToInspector;
 
       ui.busy = true;
       ui.error = '';
       renderAdminModal(modal, state, actions);
       try {
-        await actions.adminSaveProduct(payload, isNew);
+        await actions.adminSaveProduct(payload, shouldCreate);
         ui.editingProduct = null;
+        ui.returnToInspector = false;
         resetFormDrafts();
-        ui.tab = 'products';
+        ui.tab = isCabSave ? 'cabinets' : 'products';
+        if (goBackTo3D) {
+          actions.closeModal();
+          return;
+        }
       } catch (err) {
         ui.error = err?.message || 'Failed to save product.';
       } finally {
@@ -1145,12 +1331,31 @@ export function renderAdminModal(modal, state, actions) {
     b.addEventListener('click', () => {
       const target = PRODUCTS.find((p) => p.id === b.dataset.admEdit);
       if (target) {
-        ui.editingProduct = JSON.parse(JSON.stringify(target));
-        ui.error = '';
-        ui.uploadedImageData = null;
-        ui.imageCleared = false;
-        ui.draftPlacement = null;
-        ui.placementTouched = false;
+        openAdminEditProduct(target, { returnToInspector: false });
+        renderAdminModal(modal, state, actions);
+      }
+    });
+  });
+  modal.querySelectorAll('[data-cab-wall]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.cabinetWall = b.dataset.cabWall;
+      renderAdminModal(modal, state, actions);
+    });
+  });
+  const cabSearch = modal.querySelector('#adm-cab-search');
+  if (cabSearch) {
+    cabSearch.addEventListener('input', (e) => {
+      ui.search = e.target.value;
+      renderAdminModal(modal, state, actions);
+      const next = modal.querySelector('#adm-cab-search');
+      if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+    });
+  }
+  modal.querySelectorAll('[data-cab-edit]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const target = CABINET_ITEMS.find((c) => c.id === b.dataset.cabEdit);
+      if (target) {
+        openAdminEditProduct(target, { returnToInspector: false });
         renderAdminModal(modal, state, actions);
       }
     });

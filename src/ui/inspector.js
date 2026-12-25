@@ -1,5 +1,7 @@
 // Interactive 3D Product Inspector Slide-Over Drawer
 import { BRANCHES, formatETB, getProductById, getTotalStock } from '../data/products.js';
+import { isCabinetItem, isCabinetSavedInCloud } from '../data/cabinetItems.js';
+import { isAdminUser } from '../firebase.js';
 import { t } from '../data/i18n.js';
 import { ICONS, escapeHtml } from './hud.js';
 
@@ -20,6 +22,11 @@ export function renderInspector(container, state, engine, actions) {
   }
 
   const { lang, currency } = state;
+  const isCabinet = isCabinetItem(product);
+  const isAdmin = isAdminUser(state.user);
+  const cabMeta = product.cabinetMeta || null;
+  const cabSaved = isCabinet ? isCabinetSavedInCloud(product.id) : false;
+
   const colors = Array.isArray(product.colors) && product.colors.length > 0 ? product.colors : [DEFAULT_COLOR];
   const options = Array.isArray(product.options) && product.options.length > 0 ? product.options : [DEFAULT_OPTION];
   const specs = product.specs && typeof product.specs === 'object' ? product.specs : {};
@@ -32,7 +39,8 @@ export function renderInspector(container, state, engine, actions) {
   };
   const chosenColor = colors.find((c) => c.id === sel.colorId) || colors[0];
   const chosenOption = options.find((o) => o.id === sel.optionId) || options[0];
-  const unitPrice = Math.max(0, (Number(product.price) || 0) + (Number(chosenColor.priceDelta) || 0) + (Number(chosenOption.priceDelta) || 0));
+  const basePrice = Number(product.price) || 0;
+  const unitPrice = Math.max(0, basePrice + (Number(chosenColor.priceDelta) || 0) + (Number(chosenOption.priceDelta) || 0));
   const totalStock = getTotalStock(product);
   const isWished = state.wishlist.includes(product.id);
   const isCompared = state.compareIds.includes(product.id);
@@ -69,20 +77,38 @@ export function renderInspector(container, state, engine, actions) {
         <div>
           <span class="sku-line">${escapeHtml(product.brand)} · ${escapeHtml(product.sku)}${product.badge ? ` · <strong>${escapeHtml(product.badge)}</strong>` : ''}</span>
           <h2>${escapeHtml(product.name)}</h2>
+          ${cabMeta ? `<div class="cab-location-pill">${escapeHtml(cabMeta.wallLabel)} · ${escapeHtml(cabMeta.bayLabel)} · ${escapeHtml(cabMeta.shelfLabel)}${cabSaved ? ' · Saved' : ' · Default Info'}</div>` : ''}
         </div>
         <button class="icon-btn" id="insp-close" aria-label="Close inspector">${ICONS.close}</button>
       </div>
 
       <div class="inspector-scroll">
+        ${isAdmin ? `
+          <div class="insp-admin-bar">
+            <button type="button" class="btn-gold full sm" id="insp-edit-device">
+              <span>${isCabinet ? 'Edit Shelf Device Info / Specs' : 'Edit Device Info'}</span>
+            </button>
+          </div>
+        ` : (isCabinet ? `
+          <div class="insp-admin-hint">
+            <button type="button" class="link-btn" id="insp-admin-edit-signin">Admin? Sign in to edit this shelf device</button>
+          </div>
+        ` : '')}
+
         <div class="price-row">
           <div>
-            <div class="price-main">${formatETB(unitPrice, currency)}</div>
-            <div class="price-sub">
-              ${currency === 'ETB'
-                ? `≈ ${formatETB(unitPrice, 'USD')} · Incl. 15% VAT`
-                : `${formatETB(unitPrice, 'ETB')} · Incl. 15% VAT`}
-              ${product.oldPrice ? `<span class="old-price">${formatETB(product.oldPrice, currency)}</span>` : ''}
-            </div>
+            ${unitPrice > 0 ? `
+              <div class="price-main">${formatETB(unitPrice, currency)}</div>
+              <div class="price-sub">
+                ${currency === 'ETB'
+                  ? `≈ ${formatETB(unitPrice, 'USD')} · Incl. 15% VAT`
+                  : `${formatETB(unitPrice, 'ETB')} · Incl. 15% VAT`}
+                ${product.oldPrice ? `<span class="old-price">${formatETB(product.oldPrice, currency)}</span>` : ''}
+              </div>
+            ` : `
+              <div class="price-main price-tbd">Price on request</div>
+              <div class="price-sub">Ask in Bahir Dar store</div>
+            `}
           </div>
           <span class="stock-pill ${totalStock === 0 ? 'out' : totalStock <= 5 ? 'low' : 'in'}">
             ${totalStock === 0 ? t(lang, 'outOfStock') : totalStock <= 5 ? `${t(lang, 'lowStock')} (${totalStock})` : `${t(lang, 'inStock')} (${totalStock})`}
@@ -91,6 +117,7 @@ export function renderInspector(container, state, engine, actions) {
 
         <p class="insp-desc">${escapeHtml(product.shortDesc)}</p>
 
+        ${!isCabinet ? `
         <!-- Live 3D Studio Controls -->
         <div class="insp-section">
           <div class="section-label">${t(lang, 'interact3D')}</div>
@@ -141,6 +168,7 @@ export function renderInspector(container, state, engine, actions) {
             }).join('')}
           </div>
         </div>
+        ` : ''}
 
         <!-- Bahir Dar Store Stock -->
         <div class="insp-section">
@@ -169,6 +197,7 @@ export function renderInspector(container, state, engine, actions) {
           </dl>
         </div>
 
+        ${(!isCabinet || reviews.length > 0) ? `
         <!-- Reviews -->
         <div class="insp-section">
           <div class="section-label">${t(lang, 'reviews')} · ★ ${Number(product.rating ?? 0).toFixed(1)} (${Math.max(0, Number(product.reviewsCount) || 0)})</div>
@@ -187,6 +216,7 @@ export function renderInspector(container, state, engine, actions) {
             }).join('')}
           </div>
         </div>
+        ` : ''}
       </div>
 
       <div class="inspector-foot">
@@ -197,7 +227,7 @@ export function renderInspector(container, state, engine, actions) {
           ${ICONS.scale}
         </button>
         <button class="btn-primary full" id="insp-add-cart">
-          ${ICONS.cart}<span>${t(lang, 'addToCart')} · ${formatETB(unitPrice, currency)}</span>
+          ${ICONS.cart}<span>${unitPrice > 0 ? `${t(lang, 'addToCart')} · ${formatETB(unitPrice, currency)}` : 'Ask in Store'}</span>
         </button>
       </div>
     </div>
@@ -212,11 +242,26 @@ export function renderInspector(container, state, engine, actions) {
       actions.toggleInspectorSheet?.();
     });
   }
-  container.querySelector('#btn-3d-turntable').addEventListener('click', (e) => {
-    const next = !engine.turntable;
-    engine.setTurntable(next);
-    e.currentTarget.classList.toggle('active', next);
-  });
+  const editDeviceBtn = container.querySelector('#insp-edit-device');
+  if (editDeviceBtn) {
+    editDeviceBtn.addEventListener('click', () => {
+      actions.openAdminEditProduct?.(product.id);
+    });
+  }
+  const adminSignInBtn = container.querySelector('#insp-admin-edit-signin');
+  if (adminSignInBtn) {
+    adminSignInBtn.addEventListener('click', () => {
+      actions.openAdminEditProduct?.(product.id);
+    });
+  }
+  const turnBtn = container.querySelector('#btn-3d-turntable');
+  if (turnBtn) {
+    turnBtn.addEventListener('click', (e) => {
+      const next = !engine.turntable;
+      engine.setTurntable(next);
+      e.currentTarget.classList.toggle('active', next);
+    });
+  }
   container.querySelectorAll('[data-3d-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const act = btn.dataset['3dAction'];
@@ -237,7 +282,7 @@ export function renderInspector(container, state, engine, actions) {
   container.querySelector('#insp-wish').addEventListener('click', () => actions.toggleWishlist(product.id));
   container.querySelector('#insp-compare').addEventListener('click', () => actions.toggleCompare(product.id));
   const addBtn = container.querySelector('#insp-add-cart');
-  if (totalStock <= 0) {
+  if (totalStock <= 0 || unitPrice <= 0) {
     addBtn.disabled = true;
   } else {
     addBtn.addEventListener('click', () => {

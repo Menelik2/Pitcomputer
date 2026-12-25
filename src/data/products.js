@@ -1,5 +1,6 @@
 // Pitory Computer — Full Product Catalog & Ethiopian Store Data
 // Realistic ETB pricing (approx 1 USD ≈ 128 ETB reference display)
+import { getCabinetItemById } from './cabinetItems.js';
 
 export const STORE_INFO = {
   name: 'Pitory Computer',
@@ -862,7 +863,7 @@ export function formatETB(amount, currency = 'ETB') {
 }
 
 export function getProductById(id) {
-  return PRODUCTS.find((p) => p.id === id);
+  return PRODUCTS.find((p) => p.id === id) || getCabinetItemById(id) || undefined;
 }
 
 export function getTotalStock(product) {

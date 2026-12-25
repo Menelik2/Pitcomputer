@@ -302,7 +302,7 @@ export function createLabelUpdater(layer, getState, onClickProduct) {
       el.classList.toggle('active', active);
       el.classList.toggle('featured', featured);
       const shortName = compactName(String(p.name || 'Product'));
-      const priceText = formatETB(livePrice, currency);
+      const priceText = livePrice > 0 ? formatETB(livePrice, currency) : 'Ask in store';
       if (el.dataset.cache !== `${shortName}|${priceText}`) {
         el.firstChild.textContent = shortName;
         el.lastChild.textContent = priceText;

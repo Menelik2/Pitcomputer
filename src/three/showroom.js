@@ -433,6 +433,9 @@ export function buildShowroom(scene) {
   makeZoneSign('ACCESSORIES', 'አክሰሰሪዎች', [11.52, 5.2, -0.5], -Math.PI / 2, 2.95);
   makeZoneSign('PRINTERS', 'ፕሪንተሮች', [7.2, 2.85, 5.2], -Math.PI / 2, 2.2);
 
+  // Registry of clickable display devices inside the glass wall cabinets
+  const cabinetEntries = new Map();
+
   // --- BRASS-TRIMMED ILLUMINATED GLASS DISPLAY CABINET WITH DOT-PITCH LED TAPE ---
   const buildDisplayCabinet = (x, z, len, rotY = 0, bays = 3, stockVariant = 'right') => {
     const cab = new THREE.Group();
@@ -442,6 +445,21 @@ export function buildShowroom(scene) {
     const headerH = 0.92;
     const vitrineH = totalH - baseH - headerH;
     const bayW = len / bays;
+
+    const registerCabinetItem = (obj, itemId) => {
+      if (!obj || !itemId) return;
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.productId = itemId;
+          child.userData.isCabinetItem = true;
+        }
+      });
+      cabinetEntries.set(itemId, {
+        id: itemId,
+        group: obj,
+        wall: stockVariant,
+      });
+    };
 
     const base = new THREE.Mesh(new THREE.BoxGeometry(len, baseH, depth), flutedMat);
     base.position.set(0, baseH / 2, 0);
@@ -492,7 +510,7 @@ export function buildShowroom(scene) {
     const shelfYs = [baseH + vitrineH * 0.34, baseH + vitrineH * 0.67];
     const monitorScreenMat = new THREE.MeshPhysicalMaterial({ color: '#141920', roughness: 0.1, metalness: 0.35, clearcoat: 0.65 });
 
-    const addMonitor = (mx, my, mz) => {
+    const addMonitor = (mx, my, mz, itemId) => {
       const mon = new THREE.Group();
       const baseM = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.024, 0.22), darkMetalMat);
       const neckM = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.05), darkMetalMat);
@@ -507,9 +525,10 @@ export function buildShowroom(scene) {
       mon.add(baseM, neckM, panel, scr, logo);
       mon.position.set(mx, my, mz);
       cab.add(mon);
+      registerCabinetItem(mon, itemId);
     };
 
-    const addTower = (tx, ty, tz) => {
+    const addTower = (tx, ty, tz, itemId) => {
       const g = new THREE.Group();
       const t = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.42), darkMetalMat);
       t.position.y = 0.34;
@@ -520,13 +539,15 @@ export function buildShowroom(scene) {
       g.add(t, pwr, vent);
       g.position.set(tx, ty, tz);
       cab.add(g);
+      registerCabinetItem(g, itemId);
     };
 
-    const addBox = (bx, by, bz, bw, bh, bd, tex) => {
+    const addBox = (bx, by, bz, bw, bh, bd, tex, itemId) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), makeBoxMat(tex));
       b.position.set(bx, by + bh / 2, bz);
       b.castShadow = true;
       cab.add(b);
+      registerCabinetItem(b, itemId);
     };
 
     for (let i = 0; i <= bays; i++) {
@@ -587,12 +608,13 @@ export function buildShowroom(scene) {
 
         if (stockVariant === 'right') {
           if (i === 0) {
-            addMonitor(cx, shelfYs[1] + 0.022, -0.06);
-            addBox(cx, shelfYs[0] + 0.022, -0.04, 1.15, 0.56, 0.34, hpBrownTex);
-            addBox(cx - 0.28, baseH + 0.045, -0.04, 0.72, 0.38, 0.42, tonerTex);
+            addMonitor(cx, shelfYs[1] + 0.022, -0.06, 'cab-r0-top-monitor');
+            addBox(cx, shelfYs[0] + 0.022, -0.04, 1.15, 0.56, 0.34, hpBrownTex, 'cab-r0-mid-hp');
+            addBox(cx - 0.28, baseH + 0.045, -0.04, 0.72, 0.38, 0.42, tonerTex, 'cab-r0-bot-toner');
             const prt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.38), cabinetWhiteMat);
             prt.position.set(cx + 0.48, baseH + 0.22, -0.04);
             cab.add(prt);
+            registerCabinetItem(prt, 'cab-r0-bot-printer');
             // Tiny stack of white thermal receipt paper rolls (photo-6)
             for (let r = 0; r < 3; r++) {
               const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 14), cabinetWhiteMat);
@@ -600,32 +622,32 @@ export function buildShowroom(scene) {
               cab.add(roll);
             }
           } else if (i === 1) {
-            addMonitor(cx, shelfYs[1] + 0.022, -0.06);
-            addTower(cx - 0.38, shelfYs[0] + 0.022, -0.02);
-            addBox(cx + 0.34, shelfYs[0] + 0.022, -0.02, 0.62, 0.4, 0.3, hikTex);
-            addBox(cx - 0.35, baseH + 0.045, 0, 0.78, 0.36, 0.26, tplinkTex);
-            addBox(cx + 0.46, baseH + 0.045, 0, 0.56, 0.42, 0.28, toolsTex);
+            addMonitor(cx, shelfYs[1] + 0.022, -0.06, 'cab-r1-top-monitor');
+            addTower(cx - 0.38, shelfYs[0] + 0.022, -0.02, 'cab-r1-mid-tower');
+            addBox(cx + 0.34, shelfYs[0] + 0.022, -0.02, 0.62, 0.4, 0.3, hikTex, 'cab-r1-mid-hikvision');
+            addBox(cx - 0.35, baseH + 0.045, 0, 0.78, 0.36, 0.26, tplinkTex, 'cab-r1-bot-tplink');
+            addBox(cx + 0.46, baseH + 0.045, 0, 0.56, 0.42, 0.28, toolsTex, 'cab-r1-bot-tools');
           } else {
-            addMonitor(cx, shelfYs[1] + 0.022, -0.06);
-            addMonitor(cx, shelfYs[0] + 0.022, -0.06);
-            addMonitor(cx + 0.16, baseH + 0.045, -0.06);
-            addBox(cx - 0.55, baseH + 0.045, 0.02, 0.42, 0.36, 0.24, tplinkTex);
+            addMonitor(cx, shelfYs[1] + 0.022, -0.06, 'cab-r2-top-monitor');
+            addMonitor(cx, shelfYs[0] + 0.022, -0.06, 'cab-r2-mid-monitor');
+            addMonitor(cx + 0.16, baseH + 0.045, -0.06, 'cab-r2-bot-monitor');
+            addBox(cx - 0.55, baseH + 0.045, 0.02, 0.42, 0.36, 0.24, tplinkTex, 'cab-r2-bot-tplink');
           }
         } else {
           if (i === 0) {
-            addMonitor(cx, shelfYs[1] + 0.022, -0.06);
-            addTower(cx, shelfYs[0] + 0.022, -0.04);
-            addTower(cx, baseH + 0.045, -0.04);
+            addMonitor(cx, shelfYs[1] + 0.022, -0.06, 'cab-l0-top-monitor');
+            addTower(cx, shelfYs[0] + 0.022, -0.04, 'cab-l0-mid-tower');
+            addTower(cx, baseH + 0.045, -0.04, 'cab-l0-bot-tower');
           } else if (i === 1) {
-            addBox(cx, shelfYs[1] + 0.022, -0.04, 1.18, 0.48, 0.32, hikTex);
-            addBox(cx - 0.22, shelfYs[0] + 0.022, -0.02, 0.72, 0.48, 0.28, tplinkTex);
-            addBox(cx + 0.42, shelfYs[0] + 0.022, 0, 0.44, 0.42, 0.24, hikTex);
-            addBox(cx, baseH + 0.045, -0.04, 0.85, 0.42, 0.3, dellBrownTex);
+            addBox(cx, shelfYs[1] + 0.022, -0.04, 1.18, 0.48, 0.32, hikTex, 'cab-l1-top-hikvision');
+            addBox(cx - 0.22, shelfYs[0] + 0.022, -0.02, 0.72, 0.48, 0.28, tplinkTex, 'cab-l1-mid-tplink');
+            addBox(cx + 0.42, shelfYs[0] + 0.022, 0, 0.44, 0.42, 0.24, hikTex, 'cab-l1-mid-hikvision');
+            addBox(cx, baseH + 0.045, -0.04, 0.85, 0.42, 0.3, dellBrownTex, 'cab-l1-bot-dell');
           } else {
-            addBox(cx - 0.2, shelfYs[1] + 0.022, -0.04, 0.92, 0.56, 0.3, toolsTex);
-            addBox(cx + 0.48, shelfYs[1] + 0.022, -0.02, 0.36, 0.5, 0.26, tonerTex);
-            addMonitor(cx, shelfYs[0] + 0.022, -0.06);
-            addBox(cx, baseH + 0.045, -0.02, 0.92, 0.46, 0.3, tplinkTex);
+            addBox(cx - 0.2, shelfYs[1] + 0.022, -0.04, 0.92, 0.56, 0.3, toolsTex, 'cab-l2-top-tools');
+            addBox(cx + 0.48, shelfYs[1] + 0.022, -0.02, 0.36, 0.5, 0.26, tonerTex, 'cab-l2-top-toner');
+            addMonitor(cx, shelfYs[0] + 0.022, -0.06, 'cab-l2-mid-monitor');
+            addBox(cx, baseH + 0.045, -0.02, 0.92, 0.46, 0.3, tplinkTex, 'cab-l2-bot-tplink');
           }
         }
       }
@@ -1303,5 +1325,5 @@ export function buildShowroom(scene) {
 
   applyLightingPreset('daylight');
 
-  return { group, motes, applyLightingPreset };
+  return { group, motes, cabinetEntries, applyLightingPreset };
 }

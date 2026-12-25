@@ -9,6 +9,7 @@ import {
   getTotalStock,
   syncCatalogProducts,
 } from './data/products.js';
+import { CABINET_MODEL_TYPE, syncCabinetItems } from './data/cabinetItems.js';
 import { t } from './data/i18n.js';
 import { PitoryEngine } from './three/engine.js';
 import {
@@ -33,7 +34,7 @@ import {
   renderOrdersModal,
   renderReceiptModal,
 } from './ui/cart.js';
-import { isAdminEditing, renderAdminModal, resetAdminUi } from './ui/admin.js';
+import { isAdminEditing, openAdminEditProduct, renderAdminModal, resetAdminUi } from './ui/admin.js';
 import {
   createProductInCloud,
   deleteOrderFromCloud,
@@ -566,6 +567,16 @@ const actions = {
     return fetchOrderItems(orderDocId);
   },
   // ============ ADMIN CRUD HANDLERS ============
+  openAdminEditProduct(productId) {
+    const item = getProductById(productId);
+    if (!item) return;
+    if (isAdminUser(state.user)) {
+      openAdminEditProduct(item, { returnToInspector: true });
+    }
+    state.mobileMenuOpen = false;
+    state.modalType = 'admin';
+    renderModal();
+  },
   async adminSeedCatalog(defaultList) {
     const list = defaultList || DEFAULT_PRODUCTS;
     await seedCatalogToCloud(list);
@@ -682,10 +693,15 @@ subscribeUserData({
   },
   onProducts: (cloudProducts) => {
     if (cloudProducts && cloudProducts.length > 0) {
-      state.cloudCatalogActive = true;
-      syncCatalogProducts(cloudProducts);
-      engine.syncProducts(cloudProducts);
+      const floorProducts = cloudProducts.filter((p) => p.modelType !== CABINET_MODEL_TYPE);
+      const cabinetCloud = cloudProducts.filter((p) => p.modelType === CABINET_MODEL_TYPE);
+      syncCabinetItems(cabinetCloud);
+      state.cloudCatalogActive = floorProducts.length > 0;
+      const activeFloor = floorProducts.length > 0 ? floorProducts : DEFAULT_PRODUCTS;
+      syncCatalogProducts(activeFloor);
+      engine.syncProducts(activeFloor);
     } else {
+      syncCabinetItems([]);
       state.cloudCatalogActive = false;
       syncCatalogProducts(DEFAULT_PRODUCTS);
       engine.syncProducts(DEFAULT_PRODUCTS);

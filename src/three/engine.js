@@ -62,6 +62,19 @@ export class PitoryEngine {
 
     // Showroom
     this.showroom = buildShowroom(this.scene);
+    this.cabinetEntries = this.showroom.cabinetEntries || new Map();
+    this.scene.updateMatrixWorld(true);
+    this.cabinetEntries.forEach((cab) => {
+      const box = new THREE.Box3().setFromObject(cab.group);
+      cab.worldCenter = box.getCenter(new THREE.Vector3());
+      cab.worldSize = box.getSize(new THREE.Vector3());
+    });
+    this.cabinetHighlight = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+      new THREE.LineBasicMaterial({ color: '#e6b83f', transparent: true, opacity: 0.92 })
+    );
+    this.cabinetHighlight.visible = false;
+    this.scene.add(this.cabinetHighlight);
 
     // Fast, driver-safe studio reflections via RoomEnvironment (smooth 60fps on iPhone Safari)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -233,6 +246,25 @@ export class PitoryEngine {
   }
 
   focusProduct(productId) {
+    const cab = this.cabinetEntries.get(productId);
+    if (cab) {
+      this.turntable = false;
+      this.selectedId = productId;
+      const vw = window.visualViewport?.width || window.innerWidth;
+      const vh = Math.max(window.visualViewport?.height || window.innerHeight, 1);
+      const isMobileSheet = vw <= 640 && vh > vw * 0.85;
+      const center = cab.worldCenter.clone();
+      const outX = cab.wall === 'left' ? 1 : -1;
+      const dist = isMobileSheet ? 3.55 : 2.75;
+      // On mobile portrait, shift target down so the shelf device sits clearly above the bottom sheet
+      this.targetGoal = center.clone().add(new THREE.Vector3(0, isMobileSheet ? -0.45 : 0, 0));
+      this.camGoal = center.clone().add(new THREE.Vector3(outX * dist, isMobileSheet ? 0.15 : 0.12, 0.35 * outX));
+      this.camGoal.x = THREE.MathUtils.clamp(this.camGoal.x, -11.0, 11.0);
+      this.camGoal.y = THREE.MathUtils.clamp(this.camGoal.y, 1.15, 5.8);
+      this.camGoal.z = THREE.MathUtils.clamp(this.camGoal.z, -9.0, 11.0);
+      return;
+    }
+
     const entry = this.entries.get(productId);
     if (!entry) return;
     if (this.selectedId !== productId) this.turntable = false;
@@ -259,6 +291,7 @@ export class PitoryEngine {
   clearSelection() {
     this.selectedId = null;
     this.turntable = false;
+    if (this.cabinetHighlight) this.cabinetHighlight.visible = false;
   }
 
   setLighting(preset) {
@@ -310,11 +343,17 @@ export class PitoryEngine {
         if (obj.isMesh) this.interactiveMeshes.push(obj);
       });
     });
+    this.cabinetEntries?.forEach((cab) => {
+      cab.group.traverse((obj) => {
+        if (obj.isMesh) this.interactiveMeshes.push(obj);
+      });
+    });
   }
 
   syncProducts(nextList) {
     if (!Array.isArray(nextList)) return;
-    const nextIds = new Set(nextList.map((p) => p.id));
+    const floorList = nextList.filter((p) => p && p.modelType !== 'cabinet-display');
+    const nextIds = new Set(floorList.map((p) => p.id));
 
     // Remove deleted products from Three.js scene and dispose GPU memory
     for (const [id, entry] of this.entries.entries()) {
@@ -327,7 +366,7 @@ export class PitoryEngine {
     }
 
     // Update existing products or spawn/rebuild 3D models live
-    nextList.forEach((product) => {
+    floorList.forEach((product) => {
       const existing = this.entries.get(product.id);
       const nextKey = this._getVisualKey(product);
       const placement = product.placement || {
@@ -562,6 +601,43 @@ export class PitoryEngine {
         });
       }
     });
+
+    // Subtle gold wireframe highlight + active label for clickable wall-cabinet devices
+    const activeCabId = (this.selectedId && this.cabinetEntries.has(this.selectedId))
+      ? this.selectedId
+      : (this.hoveredId && this.cabinetEntries.has(this.hoveredId))
+        ? this.hoveredId
+        : null;
+    if (activeCabId) {
+      const cab = this.cabinetEntries.get(activeCabId);
+      const pad = activeCabId === this.selectedId ? 0.065 : 0.045;
+      this.cabinetHighlight.visible = true;
+      this.cabinetHighlight.position.copy(cab.worldCenter);
+      this.cabinetHighlight.scale.set(
+        cab.worldSize.x + pad,
+        cab.worldSize.y + pad,
+        cab.worldSize.z + pad
+      );
+      this.cabinetHighlight.material.opacity = activeCabId === this.selectedId
+        ? 0.72 + Math.sin(t * 4) * 0.22
+        : 0.85;
+      proj.copy(cab.worldCenter);
+      proj.y += cab.worldSize.y * 0.5 + 0.14;
+      const dist = proj.distanceTo(this.camera.position);
+      proj.project(this.camera);
+      if (proj.z < 1 && Math.abs(proj.x) < 1.05 && Math.abs(proj.y) < 1.05) {
+        labels.push({
+          id: activeCabId,
+          x: proj.x * halfW + halfW,
+          y: -proj.y * halfH + halfH,
+          dist,
+          active: true,
+          featured: false,
+        });
+      }
+    } else if (this.cabinetHighlight) {
+      this.cabinetHighlight.visible = false;
+    }
 
     this.onLabelsUpdate?.(labels);
     this.renderer.render(this.scene, this.camera);
