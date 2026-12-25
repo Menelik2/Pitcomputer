@@ -40,13 +40,7 @@ export class PitoryEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-
-    // Realistic studio reflections via RoomEnvironment
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
+    this.renderer.toneMappingExposure = 1.0;
 
     // Smooth OrbitControls strictly constrained inside showroom interior
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -68,6 +62,28 @@ export class PitoryEngine {
 
     // Showroom
     this.showroom = buildShowroom(this.scene);
+
+    // Bake realistic one-shot interior reflections from the actual Bahir Dar showroom
+    // (zero per-frame GPU cost on iPhone Safari!)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    try {
+      const cubeRT = new THREE.WebGLCubeRenderTarget(256, {
+        type: THREE.HalfFloatType,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+      });
+      const cubeCam = new THREE.CubeCamera(0.2, 40, cubeRT);
+      cubeCam.position.set(0, 2.35, 1.8);
+      if (this.showroom.motes) this.showroom.motes.visible = false;
+      cubeCam.update(this.renderer, this.scene);
+      if (this.showroom.motes) this.showroom.motes.visible = true;
+      this.scene.environment = pmrem.fromCubemap(cubeRT.texture).texture;
+      cubeRT.dispose();
+    } catch {
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    }
+    this.scene.environmentIntensity = 0.72;
+    pmrem.dispose();
 
     // Products map
     this.entries = new Map();
@@ -263,7 +279,7 @@ export class PitoryEngine {
 
   setLighting(preset) {
     this.showroom.applyLightingPreset(preset);
-    this.scene.environmentIntensity = preset === 'evening' ? 0.25 : preset === 'studio' ? 0.72 : 0.55;
+    this.scene.environmentIntensity = preset === 'evening' ? 0.28 : preset === 'studio' ? 0.82 : 0.72;
   }
 
   setWalkMode(enabled) {

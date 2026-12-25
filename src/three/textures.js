@@ -611,16 +611,12 @@ export function createSwitchPanelTexture() {
   return tex;
 }
 
-// Glossy white/cool-cream porcelain marble tile floor (matches real Pitory Computer Bahir Dar shop)
+// High-resolution glossy Calacatta marble porcelain tile floor (matches real Pitory Computer Bahir Dar shop)
 export function createMarbleTileTextures() {
-  const size = 512;
+  const size = 1024;
   const { canvas: cCol, ctx } = makeCanvas(size, size);
   const { canvas: cRough, ctx: rCtx } = makeCanvas(size, size);
-
-  ctx.fillStyle = '#f2f3f5';
-  ctx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = '#2c2c2c';
-  rCtx.fillRect(0, 0, size, size);
+  const { canvas: cBump, ctx: bCtx } = makeCanvas(size, size);
 
   let seed = 8841;
   const rand = () => {
@@ -628,55 +624,76 @@ export function createMarbleTileTextures() {
     return (seed - 1) / 2147483646;
   };
 
-  // Soft marble clouds
-  for (let i = 0; i < 18; i++) {
-    const g = ctx.createRadialGradient(
-      rand() * size, rand() * size, 8,
-      rand() * size, rand() * size, 130
-    );
-    g.addColorStop(0, i % 2 === 0 ? 'rgba(205, 212, 222, 0.24)' : 'rgba(255, 255, 255, 0.45)');
+  // Subtle tile-to-tile tonal variation across 2x2 large-format porcelain tiles
+  const tileTones = ['#e9ebee', '#e4e7eb', '#e6e8ec', '#ecedef'];
+  const half = size / 2;
+  for (let ty = 0; ty < 2; ty++) {
+    for (let tx = 0; tx < 2; tx++) {
+      ctx.fillStyle = tileTones[ty * 2 + tx];
+      ctx.fillRect(tx * half, ty * half, half, half);
+    }
+  }
+  rCtx.fillStyle = '#242424';
+  rCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#d0d0d0';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Soft cloudy mineral depth
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = 70 + rand() * 190;
+    const g = ctx.createRadialGradient(x, y, 8, x, y, rad);
+    g.addColorStop(0, i % 3 === 0 ? 'rgba(182, 192, 204, 0.25)' : 'rgba(252, 253, 255, 0.42)');
     g.addColorStop(1, 'rgba(220, 225, 232, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
   }
 
-  // Organic grey-blue marble veins across each tile
-  ctx.strokeStyle = 'rgba(138, 149, 165, 0.34)';
-  for (let v = 0; v < 26; v++) {
-    ctx.lineWidth = 0.8 + rand() * 2.2;
-    ctx.globalAlpha = 0.16 + rand() * 0.28;
+  // Primary expressive grey-slate Calacatta veins + delicate warm-taupe wisps
+  for (let v = 0; v < 46; v++) {
+    const isWarm = v % 5 === 0;
+    ctx.strokeStyle = isWarm ? 'rgba(168, 152, 132, 0.28)' : 'rgba(116, 128, 144, 0.38)';
+    ctx.lineWidth = isWarm ? 0.7 + rand() * 1.4 : 0.9 + rand() * 3.4;
+    ctx.globalAlpha = 0.16 + rand() * 0.32;
     ctx.beginPath();
     let x = rand() * size;
     let y = rand() * size;
     ctx.moveTo(x, y);
-    for (let s = 0; s < 5; s++) {
-      const nx = x + 38 + rand() * 64;
-      const ny = y + (rand() - 0.5) * 65;
-      ctx.quadraticCurveTo(x + 22, y + (rand() - 0.5) * 40, nx, ny);
+    const segs = 5 + Math.floor(rand() * 4);
+    for (let s = 0; s < segs; s++) {
+      const nx = x + 46 + rand() * 88;
+      const ny = y + (rand() - 0.5) * 90;
+      ctx.quadraticCurveTo(x + 28, y + (rand() - 0.5) * 58, nx, ny);
       x = nx;
       y = ny;
     }
     ctx.stroke();
+
+    // Subtle roughness variation inside veins
+    rCtx.strokeStyle = 'rgba(72, 72, 72, 0.35)';
+    rCtx.lineWidth = ctx.lineWidth + 1;
+    rCtx.stroke();
   }
   ctx.globalAlpha = 1;
 
-  // Fine tile grout joints (2x2 large-format porcelain tiles)
+  // Crisp recessed tile grout seams (2x2)
   const drawGrid = (c, color, lw) => {
     c.strokeStyle = color;
     c.lineWidth = lw;
-    c.strokeRect(0, 0, size / 2, size / 2);
-    c.strokeRect(size / 2, 0, size / 2, size / 2);
-    c.strokeRect(0, size / 2, size / 2, size / 2);
-    c.strokeRect(size / 2, size / 2, size / 2, size / 2);
+    c.strokeRect(0, 0, half, half);
+    c.strokeRect(half, 0, half, half);
+    c.strokeRect(0, half, half, half);
+    c.strokeRect(half, half, half, half);
   };
-  drawGrid(ctx, 'rgba(170, 176, 184, 0.42)', 2.5);
-  drawGrid(rCtx, '#8c8c8c', 3.5);
+  drawGrid(ctx, 'rgba(128, 136, 148, 0.52)', 4);
+  drawGrid(rCtx, '#9e9e9e', 6);
+  drawGrid(bCtx, '#525252', 7);
 
-  const roughTex = finalizeTexture(cRough, { repeat: [7, 5.5], srgb: false });
   return {
-    map: finalizeTexture(cCol, { repeat: [7, 5.5], srgb: true }),
-    roughnessMap: roughTex,
-    bumpMap: roughTex,
+    map: finalizeTexture(cCol, { repeat: [6.5, 5], srgb: true }),
+    roughnessMap: finalizeTexture(cRough, { repeat: [6.5, 5], srgb: false }),
+    bumpMap: finalizeTexture(cBump, { repeat: [6.5, 5], srgb: false }),
   };
 }
 
@@ -883,6 +900,139 @@ export function createBahirDarStreetTexture() {
   };
   [110, 265, 520, 745, 920].forEach((px, i) => drawPalm(px, 165 + (i % 2) * 34));
 
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Soft ambient-occlusion contact shadow decal texture (circle or rounded rectangle)
+export function createContactShadowTexture(shape = 'rect') {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  ctx.clearRect(0, 0, 256, 256);
+  if (shape === 'circle') {
+    const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+    g.addColorStop(0, 'rgba(12, 18, 26, 0.56)');
+    g.addColorStop(0.55, 'rgba(16, 22, 30, 0.28)');
+    g.addColorStop(1, 'rgba(16, 22, 30, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  } else {
+    ctx.save();
+    ctx.filter = 'blur(18px)';
+    ctx.fillStyle = 'rgba(12, 18, 26, 0.52)';
+    ctx.beginPath();
+    ctx.roundRect(26, 26, 204, 204, 20);
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Real dot-pitch warm LED tape texture visible inside glass display cabinets (photo-5 & photo-9)
+export function createLedStripTexture(repeat = [8, 1]) {
+  const { canvas, ctx } = makeCanvas(256, 32);
+  ctx.fillStyle = '#3a3020';
+  ctx.fillRect(0, 0, 256, 32);
+  for (let x = 8; x < 256; x += 24) {
+    const g = ctx.createRadialGradient(x, 16, 1, x, 16, 13);
+    g.addColorStop(0, 'rgba(255, 252, 232, 1)');
+    g.addColorStop(0.45, 'rgba(255, 214, 128, 0.92)');
+    g.addColorStop(1, 'rgba(255, 190, 90, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 13, 0, 26, 32);
+  }
+  return finalizeTexture(canvas, { repeat, srgb: true });
+}
+
+// Live Pitory Computer POS screen shown on the center cashier Dell monitor
+export function createPosScreenTexture() {
+  const { canvas, ctx } = makeCanvas(512, 320);
+  ctx.fillStyle = '#121820';
+  ctx.fillRect(0, 0, 512, 320);
+
+  ctx.fillStyle = '#145a43';
+  ctx.fillRect(0, 0, 512, 42);
+  ctx.fillStyle = '#f8f5ee';
+  ctx.font = 'bold 18px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText('PITORY COMPUTER POS · BAHIR DAR', 18, 27);
+
+  const rows = [
+    ['HP EliteBook 840 G11', 'ETB 124,500'],
+    ['Epson EcoTank L3250', 'ETB 48,900'],
+    ['TP-Link AX11000 Router', 'ETB 32,000'],
+    ['VAT (15% Incl.)', 'Included'],
+  ];
+  ctx.font = '14px system-ui, sans-serif';
+  rows.forEach(([name, price], i) => {
+    const y = 78 + i * 38;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)';
+    ctx.fillRect(18, y - 18, 476, 30);
+    ctx.fillStyle = '#e5e9f0';
+    ctx.fillText(name, 28, y);
+    ctx.fillStyle = i === 3 ? '#9ca3af' : '#6ee7b7';
+    ctx.fillText(price, 365, y);
+  });
+
+  ctx.fillStyle = '#1e2733';
+  ctx.fillRect(18, 236, 476, 62);
+  ctx.strokeStyle = '#e0bc56';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(18, 236, 476, 62);
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.fillText('TELEBIRR / CBE READY · TOTAL DUE', 32, 260);
+  ctx.fillStyle = '#f2cf6f';
+  ctx.font = 'bold 26px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText('ETB 205,400', 32, 286);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Framed shop notice/warranty poster on the right plaster wall (matches photo-4)
+export function createWallNoticeTexture() {
+  const { canvas, ctx } = makeCanvas(512, 340);
+  ctx.fillStyle = '#fbfaf7';
+  ctx.fillRect(0, 0, 512, 340);
+  ctx.strokeStyle = '#145a43';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(16, 16, 480, 308);
+  ctx.fillStyle = '#145a43';
+  ctx.fillRect(42, 42, 428, 56);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText('PITORY COMPUTER', 256, 78);
+  ctx.fillStyle = '#1f2933';
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.fillText('Bahir Dar Official Store', 256, 146);
+  ctx.font = '18px "Noto Sans Ethiopic", system-ui, sans-serif';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('ፒቶሪ ኮምፒውተር · ባህር ዳር', 256, 184);
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.fillStyle = '#1f2933';
+  ctx.fillText('Official 1-Year Warranty · VAT Receipts', 256, 228);
+  ctx.fillStyle = '#b8842d';
+  ctx.font = 'bold 17px system-ui, sans-serif';
+  ctx.fillText('Telebirr · CBE Birr · Bank Transfer', 256, 268);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Soft radial glow halo texture for neon wash & ceiling downlights
+export function createGlowHaloTexture(inner = 'rgba(255,60,48,0.55)', mid = 'rgba(255,60,48,0.16)') {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.45, mid);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
