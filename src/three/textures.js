@@ -1040,99 +1040,214 @@ export function createGlowHaloTexture(inner = 'rgba(255,60,48,0.55)', mid = 'rgb
   return tex;
 }
 
-// Precision diagonal rubberized thumb-grip bump map inspired by Logitech MX Master 3S
-export function createMouseGripBumpTexture() {
-  const { canvas, ctx } = makeCanvas(256, 256);
-  ctx.fillStyle = '#505050';
-  ctx.fillRect(0, 0, 256, 256);
-  // Crisp parallel diagonal ridges with subtle bevel highlights
-  ctx.lineWidth = 5;
-  for (let i = -256; i < 512; i += 14) {
-    ctx.strokeStyle = '#d4d4d4';
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 190, 256);
-    ctx.stroke();
+// Unified seamless PBR textures (albedo, bump, roughness) for the sculpted MX Master 3S shell
+// Keeps main shell bright neutral so live color tinting (Graphite / Pale Gray) works accurately.
+export function createMouseShellTextures() {
+  const S = 1024;
+  const alb = makeCanvas(S, S);
+  const bmp = makeCanvas(S, S);
+  const rgh = makeCanvas(S, S);
 
-    ctx.strokeStyle = '#262626';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(i + 5, 0);
-    ctx.lineTo(i + 195, 256);
-    ctx.stroke();
-    ctx.lineWidth = 5;
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2.2, 1.4);
-  return tex;
-}
+  // --- Base soft-touch matte shell ---
+  alb.ctx.fillStyle = '#f6f7f9';
+  alb.ctx.fillRect(0, 0, S, S);
+  bmp.ctx.fillStyle = '#808080';
+  bmp.ctx.fillRect(0, 0, S, S);
+  // Roughness: matte soft-touch (~0.48 -> 122)
+  rgh.ctx.fillStyle = '#7c7c7c';
+  rgh.ctx.fillRect(0, 0, S, S);
 
-// Neutral bright micro-grain shell albedo (multiplies cleanly with Graphite / Pale Gray swatch tint!)
-export function createMouseShellAlbedoTexture() {
-  const { canvas, ctx } = makeCanvas(512, 512);
-  ctx.fillStyle = '#f8f9fb';
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle matte soft-touch micro-speckle
-  for (let i = 0; i < 4200; i++) {
-    const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const y = (Math.sin(i * 78.233) * 19341.123) % 1;
-    const px = Math.abs(x) * 512;
-    const py = Math.abs(y) * 512;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.05)';
-    ctx.fillRect(px, py, 2, 2);
+  // Subtle soft-touch micro-grain across the entire shell
+  for (let i = 0; i < 14000; i++) {
+    const px = Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1) * S;
+    const py = Math.abs(Math.sin(i * 78.233) * 19341.123 % 1) * S;
+    const dark = i % 2 === 0;
+    alb.ctx.fillStyle = dark ? 'rgba(0,0,0,0.025)' : 'rgba(255,255,255,0.035)';
+    alb.ctx.fillRect(px, py, 2, 2);
+    bmp.ctx.fillStyle = dark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+    bmp.ctx.fillRect(px, py, 2, 2);
   }
 
-  // Slight sculpted AO darkening along front button bevel edge & sides
-  const sideGrad = ctx.createLinearGradient(0, 0, 512, 0);
-  sideGrad.addColorStop(0, 'rgba(0,0,0,0.12)');
-  sideGrad.addColorStop(0.14, 'rgba(0,0,0,0)');
-  sideGrad.addColorStop(0.86, 'rgba(0,0,0,0)');
-  sideGrad.addColorStop(1, 'rgba(0,0,0,0.14)');
-  ctx.fillStyle = sideGrad;
-  ctx.fillRect(0, 0, 512, 512);
+  // Soft organic feathered rubber grip masks (left thumb wing + right pinky flank)
+  const drawGripMask = (ctx, drawPathFn) => {
+    ctx.save();
+    drawPathFn(ctx);
+    ctx.clip();
+  };
 
-  // Subtle carved split-button dividing seam between Left & Right click (front = v near 0 / top of canvas)
-  ctx.strokeStyle = 'rgba(0,0,0,0.42)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(256, 0);
-  ctx.lineTo(256, 210);
-  ctx.stroke();
+  const thumbPath = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(0, 220);
+    ctx.bezierCurveTo(175, 225, 235, 360, 240, 520);
+    ctx.bezierCurveTo(245, 675, 195, 795, 115, 845);
+    ctx.bezierCurveTo(50, 880, 0, 875, 0, 875);
+    ctx.closePath();
+  };
 
-  // Horizontal subtle seam behind buttons separating palm arch from click deck
-  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(72, 232);
-  ctx.quadraticCurveTo(256, 250, 440, 232);
-  ctx.stroke();
+  const pinkyPath = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(S, 280);
+    ctx.bezierCurveTo(S - 115, 305, S - 148, 430, S - 148, 560);
+    ctx.bezierCurveTo(S - 148, 685, S - 105, 790, S, 825);
+    ctx.closePath();
+  };
 
-  // Crisp subtle "logi" palm mark (neutral light-on-dark / dark-on-light contrast via muted gray)
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.font = 'bold 46px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('logi', 256, 396);
+  // Paint darker matte-rubber zones smoothly (keeps subtle contrast in both Graphite & Pale Gray!)
+  for (const pathFn of [thumbPath, pinkyPath]) {
+    // Albedo slight darkening (soft-touch elastomer tone)
+    drawGripMask(alb.ctx, pathFn);
+    alb.ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    alb.ctx.fillRect(0, 0, S, S);
+    // Subtle diagonal groove shadow lines matching real MX Master 3S ribs
+    alb.ctx.lineWidth = 4;
+    for (let i = -S; i < S * 2; i += 22) {
+      alb.ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+      alb.ctx.beginPath();
+      alb.ctx.moveTo(i, 0);
+      alb.ctx.lineTo(i + 480, S);
+      alb.ctx.stroke();
+      alb.ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      alb.ctx.beginPath();
+      alb.ctx.moveTo(i + 5, 0);
+      alb.ctx.lineTo(i + 485, S);
+      alb.ctx.stroke();
+    }
+    alb.ctx.restore();
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+    // Seam border groove around rubber insert
+    alb.ctx.save();
+    pathFn(alb.ctx);
+    alb.ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    alb.ctx.lineWidth = 4;
+    alb.ctx.stroke();
+    alb.ctx.restore();
+
+    // Bump map crisp diagonal ridges
+    drawGripMask(bmp.ctx, pathFn);
+    bmp.ctx.fillStyle = '#5c5c5c';
+    bmp.ctx.fillRect(0, 0, S, S);
+    for (let i = -S; i < S * 2; i += 22) {
+      bmp.ctx.strokeStyle = '#ececec';
+      bmp.ctx.lineWidth = 7;
+      bmp.ctx.beginPath();
+      bmp.ctx.moveTo(i, 0);
+      bmp.ctx.lineTo(i + 480, S);
+      bmp.ctx.stroke();
+      bmp.ctx.strokeStyle = '#222222';
+      bmp.ctx.lineWidth = 4;
+      bmp.ctx.beginPath();
+      bmp.ctx.moveTo(i + 8, 0);
+      bmp.ctx.lineTo(i + 488, S);
+      bmp.ctx.stroke();
+    }
+    bmp.ctx.restore();
+
+    bmp.ctx.save();
+    pathFn(bmp.ctx);
+    bmp.ctx.strokeStyle = '#181818';
+    bmp.ctx.lineWidth = 6;
+    bmp.ctx.stroke();
+    bmp.ctx.restore();
+
+    // Roughness: high matte rubber (~0.88 -> #e0e0e0)
+    drawGripMask(rgh.ctx, pathFn);
+    rgh.ctx.fillStyle = '#e0e0e0';
+    rgh.ctx.fillRect(0, 0, S, S);
+    rgh.ctx.restore();
+  }
+
+  // Carved subtle panel gap between Left & Right click blades and scroll-wheel collar
+  const drawSeam = (ctx, color, w) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    // Center split line from nose back to scroll well
+    ctx.beginPath();
+    ctx.moveTo(S * 0.5, 0);
+    ctx.lineTo(S * 0.5, 130);
+    ctx.stroke();
+    // Scroll wheel collar cutout dark shadow
+    ctx.beginPath();
+    ctx.moveTo(S * 0.5, 365);
+    ctx.lineTo(S * 0.5, 430);
+    ctx.stroke();
+    // Curved rear boundary separating click paddles from palm deck
+    ctx.beginPath();
+    ctx.moveTo(S * 0.14, 415);
+    ctx.quadraticCurveTo(S * 0.5, 452, S * 0.86, 415);
+    ctx.stroke();
+  };
+  drawSeam(alb.ctx, 'rgba(0,0,0,0.62)', 6);
+  drawSeam(bmp.ctx, '#0a0a0a', 8);
+
+  // Dark inner scroll-well recessed throat right around v ∈ [0.13, 0.37]
+  const wellGrad = alb.ctx.createRadialGradient(S * 0.5, 250, 12, S * 0.5, 250, 120);
+  wellGrad.addColorStop(0, 'rgba(0,0,0,0.78)');
+  wellGrad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+  wellGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  alb.ctx.save();
+  alb.ctx.translate(S * 0.5, 250);
+  alb.ctx.scale(0.36, 1.0);
+  alb.ctx.fillStyle = wellGrad;
+  alb.ctx.beginPath();
+  alb.ctx.arc(0, 0, 125, 0, Math.PI * 2);
+  alb.ctx.fill();
+  alb.ctx.restore();
+
+  // Subtle sculpted palm edge shading
+  const edgeGrad = alb.ctx.createLinearGradient(0, 0, S, 0);
+  edgeGrad.addColorStop(0, 'rgba(0,0,0,0.22)');
+  edgeGrad.addColorStop(0.12, 'rgba(0,0,0,0)');
+  edgeGrad.addColorStop(0.88, 'rgba(0,0,0,0)');
+  edgeGrad.addColorStop(1, 'rgba(0,0,0,0.20)');
+  alb.ctx.fillStyle = edgeGrad;
+  alb.ctx.fillRect(0, 0, S, S);
+
+  // Crisp aspect-corrected "logi" palm mark (compensates for shell W:L ≈ 0.67 ratio)
+  alb.ctx.save();
+  alb.ctx.translate(S * 0.52, S * 0.78);
+  alb.ctx.scale(1.0, 0.68);
+  alb.ctx.fillStyle = 'rgba(0,0,0,0.36)';
+  alb.ctx.font = '700 72px system-ui, -apple-system, sans-serif';
+  alb.ctx.textAlign = 'center';
+  alb.ctx.textBaseline = 'middle';
+  alb.ctx.fillText('logi', 0, 0);
+  alb.ctx.restore();
+
+  // Slight deboss for the logo in the bump map
+  bmp.ctx.save();
+  bmp.ctx.translate(S * 0.52, S * 0.78);
+  bmp.ctx.scale(1.0, 0.68);
+  bmp.ctx.fillStyle = '#555555';
+  bmp.ctx.font = '700 72px system-ui, -apple-system, sans-serif';
+  bmp.ctx.textAlign = 'center';
+  bmp.ctx.textBaseline = 'middle';
+  bmp.ctx.fillText('logi', 0, 0);
+  bmp.ctx.restore();
+
+  const map = new THREE.CanvasTexture(alb.canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const bumpMap = new THREE.CanvasTexture(bmp.canvas);
+  bumpMap.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rgh.canvas);
+  roughnessMap.anisotropy = 4;
+
+  return { map, bumpMap, roughnessMap };
 }
 
 // Precision CNC machined MagSpeed stainless-steel scroll wheel grooves
 export function createKnurledWheelTexture() {
   const { canvas, ctx } = makeCanvas(256, 64);
-  ctx.fillStyle = '#aeb6bf';
+  ctx.fillStyle = '#b4bcc6';
   ctx.fillRect(0, 0, 256, 64);
-  for (let x = 0; x < 256; x += 8) {
-    ctx.fillStyle = '#e7ecf2';
-    ctx.fillRect(x, 0, 4, 64);
-    ctx.fillStyle = '#4f5761';
-    ctx.fillRect(x + 4, 0, 2, 64);
+  for (let x = 0; x < 256; x += 6) {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(x, 0, 3, 64);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(x + 3, 0, 2, 64);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1141,4 +1256,5 @@ export function createKnurledWheelTexture() {
   tex.anisotropy = 4;
   return tex;
 }
+
 
