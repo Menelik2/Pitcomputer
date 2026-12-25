@@ -67,8 +67,8 @@ export class PitoryEngine {
     // (zero per-frame GPU cost on iPhone Safari!)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     try {
-      const cubeRT = new THREE.WebGLCubeRenderTarget(256, {
-        type: THREE.HalfFloatType,
+      const cubeRT = new THREE.WebGLCubeRenderTarget(128, {
+        type: THREE.UnsignedByteType,
         generateMipmaps: true,
         minFilter: THREE.LinearMipmapLinearFilter,
       });

@@ -84,14 +84,12 @@ export function buildShowroom(scene) {
     metalness: 0.14,
   });
 
-  const mirrorGoldMat = new THREE.MeshPhysicalMaterial({
+  const mirrorGoldMat = new THREE.MeshStandardMaterial({
     color: '#e2bd55',
     bumpMap: brushedMetalBump,
     bumpScale: 0.0018,
-    roughness: 0.11,
-    metalness: 0.98,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.08,
+    roughness: 0.12,
+    metalness: 0.96,
     envMapIntensity: 1.35,
   });
 
@@ -292,7 +290,6 @@ export function buildShowroom(scene) {
   for (let x = -2.14; x <= 2.84; x += 0.16) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.095, 6.9, 0.15), slatBlueMat);
     slat.position.set(x, 3.45, -9.84);
-    slat.castShadow = true;
     slat.receiveShadow = true;
     group.add(slat);
   }
@@ -817,8 +814,6 @@ export function buildShowroom(scene) {
         const rx = -span / 2 + (i / count) * span;
         const rib = new THREE.Mesh(ribGeo, flutedMat);
         rib.position.set(rx, 0.135 + bodyH / 2, rz);
-        rib.castShadow = true;
-        rib.receiveShadow = true;
         t.add(rib);
       }
     };
@@ -830,8 +825,6 @@ export function buildShowroom(scene) {
         const rz = -span / 2 + (i / count) * span;
         const rib = new THREE.Mesh(ribGeo, flutedMat);
         rib.position.set(rx, 0.135 + bodyH / 2, rz);
-        rib.castShadow = true;
-        rib.receiveShadow = true;
         t.add(rib);
       }
     };
@@ -909,8 +902,6 @@ export function buildShowroom(scene) {
     const a = (i / 48) * Math.PI * 2;
     const rib = new THREE.Mesh(rotRibGeo, flutedMat);
     rib.position.set(Math.cos(a) * 1.43, 0.58, 0.2 + Math.sin(a) * 1.43);
-    rib.castShadow = true;
-    rib.receiveShadow = true;
     group.add(rib);
   }
 
@@ -1103,9 +1094,9 @@ export function buildShowroom(scene) {
   leafGeo.computeVertexNormals();
 
   const leafMats = [
-    new THREE.MeshPhysicalMaterial({ color: '#2b5e39', roughness: 0.34, clearcoat: 0.4, side: THREE.DoubleSide }),
-    new THREE.MeshPhysicalMaterial({ color: '#387043', roughness: 0.36, clearcoat: 0.35, side: THREE.DoubleSide }),
-    new THREE.MeshPhysicalMaterial({ color: '#244d30', roughness: 0.38, clearcoat: 0.32, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: '#2b5e39', roughness: 0.36, metalness: 0.04, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: '#387043', roughness: 0.38, metalness: 0.04, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: '#244d30', roughness: 0.4, metalness: 0.03, side: THREE.DoubleSide }),
   ];
 
   const makeRealisticPlant = (x, z, scale = 1, seedVal = 17) => {
@@ -1162,7 +1153,6 @@ export function buildShowroom(scene) {
         leaf.position.set(Math.cos(yaw) * 0.03, b.h * frac, Math.sin(yaw) * 0.03);
         leaf.rotation.set(pitch, yaw, (rand() - 0.5) * 0.25, 'YXZ');
         leaf.scale.setScalar(lScale);
-        leaf.castShadow = true;
         br.add(leaf);
       }
 
