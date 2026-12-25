@@ -50,7 +50,7 @@ html, body {
   overscroll-behavior: none;
   font-family: var(--font-body);
   color: var(--ink);
-  background: #dfd7c8;
+  background: #e8ebee;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }

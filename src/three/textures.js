@@ -610,3 +610,280 @@ export function createSwitchPanelTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// Glossy white/cool-cream porcelain marble tile floor (matches real Pitory Computer Bahir Dar shop)
+export function createMarbleTileTextures() {
+  const size = 512;
+  const { canvas: cCol, ctx } = makeCanvas(size, size);
+  const { canvas: cRough, ctx: rCtx } = makeCanvas(size, size);
+
+  ctx.fillStyle = '#f2f3f5';
+  ctx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#2c2c2c';
+  rCtx.fillRect(0, 0, size, size);
+
+  let seed = 8841;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Soft marble clouds
+  for (let i = 0; i < 18; i++) {
+    const g = ctx.createRadialGradient(
+      rand() * size, rand() * size, 8,
+      rand() * size, rand() * size, 130
+    );
+    g.addColorStop(0, i % 2 === 0 ? 'rgba(205, 212, 222, 0.24)' : 'rgba(255, 255, 255, 0.45)');
+    g.addColorStop(1, 'rgba(220, 225, 232, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  // Organic grey-blue marble veins across each tile
+  ctx.strokeStyle = 'rgba(138, 149, 165, 0.34)';
+  for (let v = 0; v < 26; v++) {
+    ctx.lineWidth = 0.8 + rand() * 2.2;
+    ctx.globalAlpha = 0.16 + rand() * 0.28;
+    ctx.beginPath();
+    let x = rand() * size;
+    let y = rand() * size;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      const nx = x + 38 + rand() * 64;
+      const ny = y + (rand() - 0.5) * 65;
+      ctx.quadraticCurveTo(x + 22, y + (rand() - 0.5) * 40, nx, ny);
+      x = nx;
+      y = ny;
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Fine tile grout joints (2x2 large-format porcelain tiles)
+  const drawGrid = (c, color, lw) => {
+    c.strokeStyle = color;
+    c.lineWidth = lw;
+    c.strokeRect(0, 0, size / 2, size / 2);
+    c.strokeRect(size / 2, 0, size / 2, size / 2);
+    c.strokeRect(0, size / 2, size / 2, size / 2);
+    c.strokeRect(size / 2, size / 2, size / 2, size / 2);
+  };
+  drawGrid(ctx, 'rgba(170, 176, 184, 0.42)', 2.5);
+  drawGrid(rCtx, '#8c8c8c', 3.5);
+
+  const roughTex = finalizeTexture(cRough, { repeat: [7, 5.5], srgb: false });
+  return {
+    map: finalizeTexture(cCol, { repeat: [7, 5.5], srgb: true }),
+    roughnessMap: roughTex,
+    bumpMap: roughTex,
+  };
+}
+
+// Authentic neon wall sign matching photo-1 & photo-4: cyan laptop medallion + glowing red PITORY COMPUTER text
+export function createNeonPitorySignTexture() {
+  const { canvas, ctx } = makeCanvas(1280, 420);
+  ctx.clearRect(0, 0, 1280, 420);
+
+  const cx = 640;
+  const cy = 200;
+
+  // Subtle frosted circular acrylic disc behind center emblem
+  const disc = ctx.createRadialGradient(cx, cy, 12, cx, cy, 122);
+  disc.addColorStop(0, 'rgba(210, 232, 240, 0.46)');
+  disc.addColorStop(0.84, 'rgba(180, 204, 218, 0.34)');
+  disc.addColorStop(1, 'rgba(120, 150, 175, 0)');
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer glowing cyan/teal ring around laptop medallion
+  ctx.save();
+  ctx.shadowColor = '#38e8ff';
+  ctx.shadowBlur = 28;
+  ctx.strokeStyle = '#6cf4ff';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Laptop outline icon inside medallion (above wordmark center)
+  ctx.strokeStyle = '#9cf8ff';
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.roundRect(cx - 46, cy - 82, 92, 54, 6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 60, cy - 20);
+  ctx.lineTo(cx + 60, cy - 20);
+  ctx.lineTo(cx + 48, cy - 10);
+  ctx.lineTo(cx - 48, cy - 10);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  // Red neon glow pass
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 94px "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.save();
+  ctx.shadowColor = '#ff2a1f';
+  ctx.shadowBlur = 36;
+  ctx.fillStyle = '#ff4336';
+  ctx.fillText('PITORY COMPUTER', cx, cy + 28);
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#ff6b57';
+  ctx.fillText('PITORY COMPUTER', cx, cy + 28);
+  // Crisp hot neon core highlight
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffd9d1';
+  ctx.font = '700 94px "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.globalAlpha = 0.72;
+  ctx.fillText('PITORY COMPUTER', cx, cy + 28);
+  ctx.restore();
+
+  // Subtle Amharic subtitle line underneath
+  ctx.save();
+  ctx.shadowColor = '#38e8ff';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#c8f8ff';
+  ctx.font = '600 28px "Noto Sans Ethiopic", system-ui, sans-serif';
+  ctx.fillText('ፒቶሪ ኮምፒውተር · ባህር ዳር', cx, cy + 168);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Retail carton/box front artwork for the real shop's glass wall cabinets & corner racks
+export function createShopBoxTexture(brand, sub = '', { bg = '#b8966b', fg = '#1e1b18', accent = '#c62828', badge = '' } = {}) {
+  const { canvas, ctx } = makeCanvas(512, 320);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Subtle cardboard/gloss sheen
+  const g = ctx.createLinearGradient(0, 0, 0, 320);
+  g.addColorStop(0, 'rgba(255,255,255,0.14)');
+  g.addColorStop(1, 'rgba(0,0,0,0.08)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 320);
+
+  if (accent) {
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 512, 42);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = fg;
+  ctx.font = '800 72px "Space Grotesk", system-ui, sans-serif';
+  ctx.fillText(brand, 256, 150);
+
+  if (sub) {
+    ctx.fillStyle = fg;
+    ctx.globalAlpha = 0.78;
+    ctx.font = '600 26px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(sub, 256, 224);
+    ctx.globalAlpha = 1;
+  }
+
+  if (badge) {
+    ctx.fillStyle = accent || '#145a43';
+    ctx.fillRect(166, 258, 180, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 18px system-ui, sans-serif';
+    ctx.fillText(badge, 256, 275);
+  }
+
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 506, 314);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Sunlit Bahir Dar palm-tree boulevard visible outside the frameless storefront glass
+export function createBahirDarStreetTexture() {
+  const { canvas, ctx } = makeCanvas(1024, 512);
+  const sky = ctx.createLinearGradient(0, 0, 0, 320);
+  sky.addColorStop(0, '#72b0e6');
+  sky.addColorStop(0.55, '#bddcf2');
+  sky.addColorStop(1, '#f4e8d2');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1024, 340);
+
+  // Warm afternoon sun glow
+  const sun = ctx.createRadialGradient(780, 120, 14, 780, 120, 210);
+  sun.addColorStop(0, 'rgba(255, 250, 232, 0.95)');
+  sun.addColorStop(1, 'rgba(255, 235, 190, 0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, 1024, 340);
+
+  // Modern Bahir Dar street buildings across the avenue
+  const bldgs = [
+    [20, 190, 110, 160, '#cfc8be'], [140, 155, 130, 195, '#b6bec6'],
+    [280, 200, 105, 150, '#d8cfb8'], [400, 140, 150, 210, '#a8b5bf'],
+    [570, 175, 115, 175, '#cec3b2'], [700, 160, 140, 190, '#b9c1c4'],
+    [860, 190, 145, 160, '#d4c9b8'],
+  ];
+  bldgs.forEach(([x, y, w, h, col]) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(72, 92, 112, 0.42)';
+    for (let wy = y + 14; wy < 328; wy += 22) {
+      for (let wx = x + 10; wx < x + w - 14; wx += 18) {
+        ctx.fillRect(wx, wy, 10, 12);
+      }
+    }
+  });
+
+  // Green boulevard median & asphalt street
+  ctx.fillStyle = '#5c7e47';
+  ctx.fillRect(0, 336, 1024, 24);
+  ctx.fillStyle = '#626870';
+  ctx.fillRect(0, 360, 1024, 152);
+  // Crisp sidewalk & road lane line
+  ctx.fillStyle = '#dcd7ce';
+  ctx.fillRect(0, 444, 1024, 68);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  for (let x = 20; x < 1024; x += 96) {
+    ctx.fillRect(x, 400, 48, 5);
+  }
+
+  // Signature Bahir Dar palm trees along the avenue!
+  const drawPalm = (px, h = 195) => {
+    ctx.strokeStyle = '#6b533e';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(px, 354);
+    ctx.quadraticCurveTo(px + 8, 354 - h * 0.5, px, 354 - h);
+    ctx.stroke();
+
+    const topY = 354 - h;
+    for (let a = 0; a < 9; a++) {
+      const ang = -Math.PI * 0.92 + a * (Math.PI * 0.23);
+      ctx.strokeStyle = a % 2 === 0 ? '#3f7339' : '#2d582a';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(px, topY);
+      ctx.quadraticCurveTo(
+        px + Math.cos(ang) * 42,
+        topY + Math.sin(ang) * 32 - 14,
+        px + Math.cos(ang) * 76,
+        topY + Math.sin(ang) * 28 + 26
+      );
+      ctx.stroke();
+    }
+  };
+  [110, 265, 520, 745, 920].forEach((px, i) => drawPalm(px, 165 + (i % 2) * 34));
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
