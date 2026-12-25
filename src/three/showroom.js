@@ -947,8 +947,9 @@ export function buildShowroom(scene) {
     group.add(u);
   }
 
-  // --- 5. ACCESSORIES BAR & MINI ISLAND (East) ---
+  // --- 5. ACCESSORIES BAR, FRONT SHOWCASE ROW & MINI ISLAND (East) ---
   makeFlutedCounter(9.0, -0.5, 1.5, 8.2, 0.94, { flutesFront: true, flutesBack: true, flutesSides: true });
+  makeFlutedCounter(6.75, -2.0, 1.35, 4.6, 0.94, { flutesFront: true, flutesBack: true, flutesSides: true });
   makeFlutedCounter(7.1, 1.2, 1.2, 1.2, 0.94, { flutesFront: true, flutesBack: true, flutesSides: true });
 
   // --- 6. PRINTERS & OFFICE BENCH (South-East) ---

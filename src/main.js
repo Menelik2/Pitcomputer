@@ -567,8 +567,9 @@ const actions = {
   },
   // ============ ADMIN CRUD HANDLERS ============
   async adminSeedCatalog(defaultList) {
-    await seedCatalogToCloud(defaultList || DEFAULT_PRODUCTS);
-    showToast('Seeded 18 default showroom products!', 'success');
+    const list = defaultList || DEFAULT_PRODUCTS;
+    await seedCatalogToCloud(list);
+    showToast(`Seeded ${list.length} default showroom products!`, 'success');
   },
   async adminSaveProduct(product, isNew) {
     if (isNew) {

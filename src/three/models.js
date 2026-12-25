@@ -310,44 +310,121 @@ function buildDesktop(product) {
 
 function buildMonitor(product) {
   const g = new THREE.Group();
-  const chassisMat = makeChassisMat(product.colors?.[0]?.hex || '#282c33', 0.55, 0.32);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.028, 0.36), chassisMat);
-  base.position.set(0, 0.014, 0);
+  const chassisMat = makeChassisMat(product.colors?.[0]?.hex || '#242930', 0.62, 0.28);
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#14171d', roughness: 0.42, metalness: 0.35 });
+  const silverMat = new THREE.MeshStandardMaterial({ color: '#c8ced6', metalness: 0.9, roughness: 0.22 });
+
+  // Brushed weighted rectangular base + rubber anti-slip pad
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.022, 0.38), chassisMat);
+  base.position.set(0, 0.011, 0);
   base.castShadow = true;
+  base.receiveShadow = true;
   g.add(base);
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.64, 0.065), chassisMat);
-  neck.position.set(0, 0.33, -0.09);
+  const baseAccent = new THREE.Mesh(new THREE.BoxGeometry(0.565, 0.008, 0.385), silverMat);
+  baseAccent.position.set(0, 0.004, 0);
+  g.add(baseAccent);
+
+  // Angled ergonomic stand neck with cable pass-through grommet ring
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.68, 0.055), chassisMat);
+  neck.position.set(0, 0.35, -0.095);
+  neck.rotation.x = 0.06;
   neck.castShadow = true;
   g.add(neck);
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.78, 0.048), chassisMat);
+  const holeRing = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 10, 20), darkMat);
+  holeRing.position.set(0, 0.22, -0.064);
+  g.add(holeRing);
+
+  // Rear VESA mount hub & USB-C port bar
+  const vesa = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.045), darkMat);
+  vesa.position.set(0, 0.72, -0.065);
+  g.add(vesa);
+  for (let i = 0; i < 4; i++) {
+    const port = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.014, 0.02), silverMat);
+    port.position.set(-0.075 + i * 0.05, 0.45, -0.055);
+    g.add(port);
+  }
+
+  // Ultra-thin aluminum monitor housing + micro-bezel frame + chin bar
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.8, 0.04), chassisMat);
   panel.position.set(0, 0.76, -0.03);
   panel.castShadow = true;
   g.add(panel);
+  const bezel = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.76), darkMat);
+  bezel.position.set(0, 0.76, -0.008);
+  g.add(bezel);
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.3, 0.72),
+    new THREE.PlaneGeometry(1.29, 0.705),
     makeScreenMat(product.screenTheme || 'creator')
   );
-  screen.position.set(0, 0.76, -0.004);
+  screen.position.set(0, 0.768, -0.005);
   g.add(screen);
+  // Subtle white power status LED dot on chin
+  const led = new THREE.Mesh(
+    new THREE.CircleGeometry(0.008, 10),
+    new THREE.MeshBasicMaterial({ color: '#e2e8f0' })
+  );
+  led.position.set(0.58, 0.388, -0.006);
+  g.add(led);
+
   return { group: g, tintMaterials: [chassisMat], features: {}, availableActions: [] };
 }
 
 function buildKeyboard(product) {
   const g = new THREE.Group();
-  const chassisMat = makeChassisMat(product.colors?.[0]?.hex || '#383d46', 0.72, 0.32);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.055, 0.31), chassisMat);
-  base.position.y = 0.032;
-  base.rotation.x = 0.09;
+  const chassisMat = makeChassisMat(product.colors?.[0]?.hex || '#383d46', 0.78, 0.26);
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#d4a64e', metalness: 0.92, roughness: 0.18 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1e24', roughness: 0.5 });
+
+  // Chamfered CNC aluminum case + brass bottom weight strip
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.056, 0.32), chassisMat);
+  base.position.y = 0.034;
+  base.rotation.x = 0.1;
   base.castShadow = true;
+  base.receiveShadow = true;
   g.add(base);
 
-  const keyLight = new THREE.MeshStandardMaterial({ color: '#e9e6df', roughness: 0.55 });
-  const keyDark = new THREE.MeshStandardMaterial({ color: '#393e47', roughness: 0.55 });
-  const keyAccent = new THREE.MeshStandardMaterial({ color: '#d1783c', roughness: 0.45 });
+  const brassTrim = new THREE.Mesh(new THREE.BoxGeometry(0.786, 0.014, 0.06), brassMat);
+  brassTrim.position.set(0, 0.052, -0.135);
+  brassTrim.rotation.x = 0.1;
+  g.add(brassTrim);
 
-  // Sculpted 3D keycap rows
+  // Rotary CNC aluminum media knob on top-right
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.036, 20), brassMat);
+  knob.position.set(0.325, 0.078, -0.105);
+  knob.rotation.x = 0.1;
+  g.add(knob);
+
+  // Coiled aviator USB-C cable extending from rear-left
+  const cableMat = new THREE.MeshStandardMaterial({ color: '#2b3038', roughness: 0.65 });
+  const plug = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.016, 0.045), brassMat);
+  plug.position.set(-0.24, 0.052, -0.175);
+  g.add(plug);
+  for (let i = 0; i < 8; i++) {
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0045, 8, 16), cableMat);
+    coil.rotation.y = Math.PI / 2;
+    coil.position.set(-0.22 + i * 0.016, 0.022, -0.24);
+    g.add(coil);
+  }
+  const avConnector = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.065, 14), brassMat);
+  avConnector.rotation.z = Math.PI / 2;
+  avConnector.position.set(-0.06, 0.022, -0.24);
+  g.add(avConnector);
+
+  // Rubber feet under front & rear
+  for (const sx of [-0.32, 0.32]) {
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.01, 0.024), darkMat);
+    foot.position.set(sx, 0.005, 0.1);
+    g.add(foot);
+  }
+
+  // Sculpted 3D PBT keycap rows
+  const keyLight = new THREE.MeshStandardMaterial({ color: '#ebe7e0', roughness: 0.5 });
+  const keyDark = new THREE.MeshStandardMaterial({ color: '#373c45', roughness: 0.5 });
+  const keyAccent = new THREE.MeshStandardMaterial({ color: '#cf6f32', roughness: 0.42 });
+
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 14; c++) {
+      if (r === 0 && c === 13) continue; // Space for rotary knob
       let kw = 0.04;
       let ox = -0.325 + c * 0.05;
       if (r === 4 && c === 4) {
@@ -361,8 +438,8 @@ function buildKeyboard(product) {
         new THREE.BoxGeometry(kw, 0.024, 0.042),
         isAccent ? keyAccent : isDark ? keyDark : keyLight
       );
-      cap.position.set(ox, 0.068 + (2 - r) * 0.0045, -0.105 + r * 0.052);
-      cap.rotation.x = 0.09;
+      cap.position.set(ox, 0.072 + (2 - r) * 0.0045, -0.105 + r * 0.052);
+      cap.rotation.x = 0.1;
       cap.castShadow = true;
       g.add(cap);
     }
@@ -372,75 +449,116 @@ function buildKeyboard(product) {
 
 function buildMouse(product) {
   const g = new THREE.Group();
-  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#3b3e44', 0.2, 0.48);
-  const metalMat = new THREE.MeshStandardMaterial({ color: '#bfc5cc', metalness: 0.9, roughness: 0.22 });
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#373b42', 0.24, 0.42);
+  const gripMat = new THREE.MeshStandardMaterial({ color: '#1e2126', roughness: 0.82 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: '#cfd5dc', metalness: 0.94, roughness: 0.16 });
 
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 18), bodyMat);
-  shell.scale.set(0.76, 0.52, 1.28);
-  shell.position.y = 0.058;
+  // Matte lower skate base
+  const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.115, 0.012, 24), gripMat);
+  basePlate.scale.set(0.84, 1, 1.38);
+  basePlate.position.y = 0.006;
+  g.add(basePlate);
+
+  // Sculpted ergonomic main arch shell
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.142, 28, 20), bodyMat);
+  shell.scale.set(0.76, 0.54, 1.28);
+  shell.position.y = 0.06;
   shell.castShadow = true;
   g.add(shell);
 
-  // Thumb wing
-  const wing = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.022, 16), bodyMat);
-  wing.scale.set(0.75, 1, 1.55);
-  wing.position.set(-0.088, 0.015, 0.02);
+  // Split click divider seam
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.022, 0.14), gripMat);
+  seam.position.set(0, 0.118, -0.09);
+  seam.rotation.x = 0.35;
+  g.add(seam);
+
+  // Contoured thumb rest wing with rubberized ridge texture
+  const wing = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.088, 0.024, 18), gripMat);
+  wing.scale.set(0.78, 1, 1.6);
+  wing.position.set(-0.088, 0.016, 0.025);
   g.add(wing);
 
-  // MagSpeed steel scroll wheel
-  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 20), metalMat);
+  // Machined MagSpeed top steel scroll wheel + mode button
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.022, 22), metalMat);
   wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0, 0.118, -0.075);
+  wheel.position.set(0, 0.122, -0.075);
   g.add(wheel);
+  const dpiBtn = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.01, 0.028), metalMat);
+  dpiBtn.position.set(0, 0.132, -0.032);
+  g.add(dpiBtn);
 
-  // Side scroll wheel
-  const sideWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.04, 16), metalMat);
+  // Horizontal side thumb wheel + back/forward buttons
+  const sideWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.044, 18), metalMat);
   sideWheel.rotation.x = Math.PI / 2;
-  sideWheel.position.set(-0.078, 0.072, -0.01);
+  sideWheel.position.set(-0.082, 0.074, -0.01);
   g.add(sideWheel);
+  for (let i = 0; i < 2; i++) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.028), gripMat);
+    sb.position.set(-0.086, 0.072, 0.035 + i * 0.034);
+    g.add(sb);
+  }
+
+  // Tiny green power/battery indicator dot
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.006, 10), new THREE.MeshBasicMaterial({ color: '#22c55e' }));
+  led.rotation.x = -Math.PI / 2;
+  led.position.set(-0.055, 0.095, 0.01);
+  g.add(led);
 
   return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
 }
 
 function buildHeadset(product) {
   const g = new THREE.Group();
-  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#26292e', 0.18, 0.48);
-  const standMat = new THREE.MeshStandardMaterial({ color: '#6b4a30', roughness: 0.5 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#cfa14b', metalness: 0.85, roughness: 0.25 });
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#24272d', 0.24, 0.42);
+  const leatherMat = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.72 });
+  const walnutMat = new THREE.MeshStandardMaterial({ color: '#5c3e27', roughness: 0.48 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#d6a94f', metalness: 0.9, roughness: 0.2 });
 
-  // Elegant stand
-  const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.032, 32), standMat);
+  // Solid walnut stand base with brass inlay ring + curved cradle
+  const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.032, 32), walnutMat);
   standBase.position.y = 0.016;
   standBase.castShadow = true;
   g.add(standBase);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.56, 16), brassMat);
+  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.188, 0.007, 10, 40), brassMat);
+  baseRing.rotation.x = Math.PI / 2;
+  baseRing.position.y = 0.032;
+  g.add(baseRing);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.56, 16), brassMat);
   pole.position.y = 0.3;
   g.add(pole);
+  const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.09), leatherMat);
+  cradle.position.y = 0.58;
+  g.add(cradle);
 
-  // Headband arch
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.028, 16, 40, Math.PI), bodyMat);
+  // Padded headband arch
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.029, 16, 44, Math.PI), bodyMat);
   band.position.y = 0.4;
   band.castShadow = true;
   g.add(band);
 
-  // Earcups
+  // Adjustable metal yokes & oval memory-foam earcups with outer gold acoustic rings
   for (const sx of [-1, 1]) {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 12), brassMat);
-    stem.position.set(sx * 0.175, 0.35, 0);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.145, 12), brassMat);
+    stem.position.set(sx * 0.18, 0.345, 0);
     g.add(stem);
 
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.068, 28), bodyMat);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.102, 0.068, 32), bodyMat);
     cup.rotation.z = Math.PI / 2;
-    cup.position.set(sx * 0.165, 0.26, 0);
+    cup.scale.set(1.18, 1, 0.92);
+    cup.position.set(sx * 0.168, 0.25, 0);
     cup.castShadow = true;
     g.add(cup);
 
-    const cushion = new THREE.Mesh(
-      new THREE.TorusGeometry(0.085, 0.024, 14, 28),
-      new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.82 })
-    );
+    const accentRing = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.005, 10, 32), brassMat);
+    accentRing.rotation.y = Math.PI / 2;
+    accentRing.scale.set(0.92, 1.18, 1);
+    accentRing.position.set(sx * 0.203, 0.25, 0);
+    g.add(accentRing);
+
+    const cushion = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.025, 14, 32), leatherMat);
     cushion.rotation.y = Math.PI / 2;
-    cushion.position.set(sx * 0.132, 0.26, 0);
+    cushion.scale.set(0.92, 1.16, 1);
+    cushion.position.set(sx * 0.132, 0.25, 0);
     g.add(cushion);
   }
   return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
@@ -448,37 +566,378 @@ function buildHeadset(product) {
 
 function buildDockSSD(product) {
   const g = new THREE.Group();
-  const ssdMat = makeChassisMat(product.colors?.[0]?.hex || '#525760', 0.22, 0.65);
-  const aluMat = makeChassisMat('#b9c0c8', 0.85, 0.28);
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1a1e24', roughness: 0.4 });
+  const ssdMat = makeChassisMat(product.colors?.[0]?.hex || '#4b515b', 0.24, 0.62);
+  const aluMat = makeChassisMat('#c2c8d0', 0.88, 0.24);
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#181c22', roughness: 0.42 });
 
-  // Rugged T7 Shield SSD
-  const ssd = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.38), ssdMat);
-  ssd.position.set(-0.18, 0.028, 0.06);
-  ssd.rotation.y = 0.25;
+  // Rugged ribbed NVMe T7 Shield SSD
+  const ssd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.056, 0.4), ssdMat);
+  ssd.position.set(-0.2, 0.028, 0.06);
+  ssd.rotation.y = 0.28;
   ssd.castShadow = true;
   g.add(ssd);
   for (let i = -2; i <= 2; i++) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.022), darkMat);
-    rib.position.set(-0.18, 0.058, 0.06 + i * 0.065);
-    rib.rotation.y = 0.25;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.012, 0.024), darkMat);
+    rib.position.set(-0.2 + Math.sin(0.28) * i * 0.068, 0.058, 0.06 + Math.cos(0.28) * i * 0.068);
+    rib.rotation.y = 0.28;
     g.add(rib);
   }
+  // Activity LED dot on SSD edge
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.008, 10), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  led.rotation.x = -Math.PI / 2;
+  led.position.set(-0.18, 0.058, 0.24);
+  g.add(led);
 
-  // Brushed Aluminum 7-in-1 Hub
-  const hub = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.048, 0.14), aluMat);
-  hub.position.set(0.2, 0.024, -0.05);
-  hub.rotation.y = -0.22;
+  // Curved USB-C cable connecting SSD to aluminum hub
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.14, 0.028, -0.13),
+    new THREE.Vector3(-0.02, 0.022, -0.22),
+    new THREE.Vector3(0.12, 0.024, -0.16),
+    new THREE.Vector3(0.16, 0.025, -0.09),
+  ]);
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.008, 8, false), darkMat);
+  g.add(cable);
+
+  // Brushed Aluminum 7-in-1 Hub with recessed HDMI/USB/SD ports
+  const hub = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.052, 0.155), aluMat);
+  hub.position.set(0.22, 0.026, -0.02);
+  hub.rotation.y = -0.24;
   hub.castShadow = true;
   g.add(hub);
-  for (let i = 0; i < 4; i++) {
-    const port = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.015), darkMat);
-    port.position.set(0.08 + i * 0.08, 0.024, 0.025 + i * 0.018);
-    port.rotation.y = -0.22;
+  for (let i = 0; i < 5; i++) {
+    const pw = i === 0 ? 0.058 : i === 4 ? 0.044 : 0.038;
+    const port = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.022, 0.016), darkMat);
+    const ox = -0.15 + i * 0.076;
+    port.position.set(0.22 + ox * Math.cos(-0.24), 0.026, -0.02 - ox * Math.sin(-0.24) + 0.076);
+    port.rotation.y = -0.24;
     g.add(port);
   }
 
   return { group: g, tintMaterials: [ssdMat], features: {}, availableActions: [] };
+}
+
+// ============ NEW REALISTIC 3D ACCESSORY MODELS ============
+
+function buildWebcam(product) {
+  const g = new THREE.Group();
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#1f2329', 0.35, 0.38);
+  const chromeMat = new THREE.MeshStandardMaterial({ color: '#d5dbe2', metalness: 0.92, roughness: 0.16 });
+  const lensGlassMat = new THREE.MeshPhysicalMaterial({ color: '#0d2538', roughness: 0.04, metalness: 0.25, clearcoat: 1.0 });
+
+  // Mini weighted desk tripod base & articulated monitor clip mount
+  const footBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.025, 28), bodyMat);
+  footBase.position.y = 0.0125;
+  footBase.castShadow = true;
+  g.add(footBase);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.28, 16), chromeMat);
+  pole.position.y = 0.16;
+  g.add(pole);
+
+  // Rear folded monitor clip lip
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.18), bodyMat);
+  clip.position.set(0, 0.29, -0.04);
+  clip.rotation.x = 0.18;
+  g.add(clip);
+
+  // Sleek 4K camera pill body
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.15, 0.15), bodyMat);
+  head.position.set(0, 0.36, 0);
+  head.castShadow = true;
+  g.add(head);
+
+  // Recessed multi-element glass lens barrel + blue AR coating ring
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.06, 0.04, 28), chromeMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.36, 0.072);
+  g.add(barrel);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.044, 24), lensGlassMat);
+  lens.position.set(0, 0.36, 0.094);
+  g.add(lens);
+
+  // Active white recording LED + stereo mic pinholes
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.009, 12), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  led.position.set(0.095, 0.39, 0.077);
+  g.add(led);
+  for (const mx of [-0.155, 0.155]) {
+    const mic = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.01), chromeMat);
+    mic.position.set(mx, 0.36, 0.076);
+    g.add(mic);
+  }
+  return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
+}
+
+function buildSpeaker(product) {
+  const g = new THREE.Group();
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#1f2937', 0.12, 0.78);
+  const rubberMat = new THREE.MeshStandardMaterial({ color: '#14171c', roughness: 0.85 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: '#ea580c', metalness: 0.45, roughness: 0.32 });
+
+  // Horizontal angled rubberized base stand strip
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.025, 0.16), rubberMat);
+  foot.position.y = 0.0125;
+  g.add(foot);
+
+  // Woven-mesh cylindrical JBL-style body
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.68, 36), bodyMat);
+  body.rotation.z = Math.PI / 2;
+  body.position.y = 0.17;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  // Molded end-bumpers & glossy dual passive bass radiators with orange accent ring
+  for (const sx of [-1, 1]) {
+    const bumper = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.018, 12, 32), rubberMat);
+    bumper.rotation.y = Math.PI / 2;
+    bumper.position.set(sx * 0.338, 0.17, 0);
+    g.add(bumper);
+
+    const radRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 10, 28), accentMat);
+    radRing.rotation.y = Math.PI / 2;
+    radRing.position.set(sx * 0.352, 0.17, 0);
+    g.add(radRing);
+
+    const radiator = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), rubberMat);
+    radiator.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    radiator.position.set(sx * 0.348, 0.17, 0);
+    g.add(radiator);
+  }
+
+  // Front orange logo badge & glowing white battery LED bar
+  const logoBadge = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.068, 0.012), accentMat);
+  logoBadge.position.set(0, 0.17, 0.158);
+  g.add(logoBadge);
+  const battLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.01, 0.008),
+    new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+  );
+  battLed.position.set(0, 0.06, 0.12);
+  g.add(battLed);
+
+  // Tactile top control buttons (-, +, Play, BT)
+  for (let i = -1.5; i <= 1.5; i += 1) {
+    const btn = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.014, 0.03), rubberMat);
+    btn.position.set(i * 0.085, 0.328, 0.01);
+    g.add(btn);
+  }
+
+  return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
+}
+
+function buildLaptopStand(product) {
+  const g = new THREE.Group();
+  const aluMat = makeChassisMat(product.colors?.[0]?.hex || '#cbd2da', 0.9, 0.22);
+  const padMat = new THREE.MeshStandardMaterial({ color: '#262b33', roughness: 0.88 });
+
+  // Heavy CNC aluminum base plate + anti-slip feet
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.02, 0.48), aluMat);
+  base.position.y = 0.01;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+
+  // Z-frame dual angled riser arms
+  for (const sx of [-0.19, 0.19]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.46, 0.028), aluMat);
+    arm.position.set(sx, 0.2, 0.01);
+    arm.rotation.x = 0.72;
+    arm.castShadow = true;
+    g.add(arm);
+
+    const hingeB = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.052, 16), aluMat);
+    hingeB.rotation.z = Math.PI / 2;
+    hingeB.position.set(sx, 0.04, 0.16);
+    g.add(hingeB);
+
+    const hingeT = hingeB.clone();
+    hingeT.position.set(sx, 0.37, -0.14);
+    g.add(hingeT);
+  }
+
+  // Angled ventilated top cradle plate + silicone strips + front stopper hooks
+  const cradle = new THREE.Group();
+  cradle.position.set(0, 0.37, 0);
+  cradle.rotation.x = 0.36;
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.5), aluMat);
+  deck.castShadow = true;
+  cradle.add(deck);
+
+  // Ventilation cutout bars (simulated dark inset slots)
+  for (let i = -1; i <= 1; i++) {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.022, 0.24), padMat);
+    vent.position.set(i * 0.14, 0, -0.02);
+    cradle.add(vent);
+  }
+
+  // Anti-slip dark silicone pads & curved front laptop lip hooks
+  for (const sx of [-0.26, 0.26]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.4), padMat);
+    strip.position.set(sx, 0.004, 0);
+    cradle.add(strip);
+
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.052, 0.018), aluMat);
+    hook.position.set(sx, 0.026, 0.248);
+    cradle.add(hook);
+    const hookPad = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.01), padMat);
+    hookPad.position.set(sx, 0.026, 0.236);
+    cradle.add(hookPad);
+  }
+  g.add(cradle);
+
+  return { group: g, tintMaterials: [aluMat], features: {}, availableActions: [] };
+}
+
+function buildPowerBank(product) {
+  const g = new THREE.Group();
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#2c323b', 0.72, 0.3);
+  const accentMat = new THREE.MeshStandardMaterial({ color: '#d4a64e', metalness: 0.9, roughness: 0.2 });
+
+  // Upright vertical display stand lip
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.2), new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.5 }));
+  stand.position.y = 0.011;
+  g.add(stand);
+
+  // Sleek anodized 140W GaN Power Bank body
+  const brick = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 0.16), bodyMat);
+  brick.position.y = 0.29;
+  brick.castShadow = true;
+  g.add(brick);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.226, 0.02, 0.166), accentMat);
+  trim.position.y = 0.54;
+  g.add(trim);
+
+  // Smart glowing OLED wattage/battery display panel
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 240;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#090d12';
+  ctx.fillRect(0, 0, 160, 240);
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 44px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('98%', 80, 74);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText('140W', 80, 128);
+  ctx.fillStyle = '#e5e7eb';
+  ctx.font = '18px monospace';
+  ctx.fillText('OUT · PD3.1', 80, 164);
+  ctx.fillStyle = '#34d399';
+  ctx.fillRect(30, 190, 96, 18);
+  const screenTex = new THREE.CanvasTexture(c);
+  screenTex.colorSpace = THREE.SRGBColorSpace;
+  const oled = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.15, 0.22),
+    new THREE.MeshStandardMaterial({ map: screenTex, emissiveMap: screenTex, emissive: '#ffffff', emissiveIntensity: 0.9 })
+  );
+  oled.position.set(0, 0.36, 0.082);
+  g.add(oled);
+
+  // Top dual USB-C & USB-A port bay
+  for (let i = -1; i <= 1; i++) {
+    const port = new THREE.Mesh(
+      new THREE.BoxGeometry(i === 1 ? 0.042 : 0.028, 0.012, 0.018),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4 })
+    );
+    port.position.set(i * 0.055, 0.562, 0);
+    g.add(port);
+  }
+
+  return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
+}
+
+function buildBackpack(product) {
+  const g = new THREE.Group();
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#2d3748', 0.12, 0.84);
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#181c24', roughness: 0.65 });
+  const zipMat = new THREE.MeshStandardMaterial({ color: '#d4a64e', metalness: 0.85, roughness: 0.28 });
+
+  // Main rounded ballistic-nylon pack shell
+  const main = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 0.26), bodyMat);
+  main.position.y = 0.37;
+  main.castShadow = true;
+  main.receiveShadow = true;
+  g.add(main);
+
+  // Curved top dome shoulder
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.52, 20), bodyMat);
+  dome.rotation.z = Math.PI / 2;
+  dome.position.set(0, 0.72, 0);
+  g.add(dome);
+
+  // Molded front anti-theft armor pocket + gold zipper line
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.08), trimMat);
+  pocket.position.set(0, 0.31, 0.14);
+  g.add(pocket);
+  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.014, 0.018), zipMat);
+  zipper.position.set(0, 0.57, 0.145);
+  g.add(zipper);
+  const pull = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.055, 0.018), zipMat);
+  pull.position.set(0.18, 0.54, 0.155);
+  g.add(pull);
+
+  // Stitched top carry handle
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 10, 20, Math.PI), trimMat);
+  handle.position.set(0, 0.83, -0.02);
+  g.add(handle);
+
+  // Padded rear shoulder straps hinted behind
+  for (const sx of [-0.14, 0.14]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.56, 0.032), trimMat);
+    strap.position.set(sx, 0.38, -0.145);
+    strap.rotation.x = 0.06;
+    g.add(strap);
+  }
+
+  return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
+}
+
+function buildCCTVCam(product) {
+  const g = new THREE.Group();
+  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#f0f2f5', 0.25, 0.32);
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#171b22', roughness: 0.3 });
+  const lensGlassMat = new THREE.MeshPhysicalMaterial({ color: '#091926', roughness: 0.04, metalness: 0.35, clearcoat: 1.0 });
+
+  // White brushed aluminum base flange
+  const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.055, 32), bodyMat);
+  flange.position.y = 0.0275;
+  flange.castShadow = true;
+  g.add(flange);
+
+  // Turret hemisphere housing
+  const turret = new THREE.Mesh(new THREE.SphereGeometry(0.19, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.65), bodyMat);
+  turret.position.y = 0.04;
+  turret.castShadow = true;
+  g.add(turret);
+
+  // Angled matte-black optical lens core & IR ring
+  const lensGroup = new THREE.Group();
+  lensGroup.position.set(0, 0.16, 0.08);
+  lensGroup.rotation.x = -0.35;
+  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.06, 28), darkMat);
+  bezel.rotation.x = Math.PI / 2;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.052, 24), lensGlassMat);
+  lens.position.z = 0.032;
+  const irRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.072, 0.006, 8, 24),
+    new THREE.MeshBasicMaterial({ color: '#ef4444' })
+  );
+  irRing.position.z = 0.031;
+  lensGroup.add(bezel, lens, irRing);
+  g.add(lensGroup);
+
+  // Subtle red HIKVISION accent badge on front lip
+  const badge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.018, 0.008),
+    new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 })
+  );
+  badge.position.set(0, 0.035, 0.236);
+  g.add(badge);
+
+  return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
 }
 
 function buildPrinter(product) {
@@ -1133,6 +1592,24 @@ export function createProductModel(product, options = {}) {
       break;
     case 'dock-ssd':
       built = buildDockSSD(product);
+      break;
+    case 'webcam':
+      built = buildWebcam(product);
+      break;
+    case 'speaker':
+      built = buildSpeaker(product);
+      break;
+    case 'laptop-stand':
+      built = buildLaptopStand(product);
+      break;
+    case 'powerbank':
+      built = buildPowerBank(product);
+      break;
+    case 'backpack':
+      built = buildBackpack(product);
+      break;
+    case 'cctv-cam':
+      built = buildCCTVCam(product);
       break;
     case 'printer-laser':
     case 'printer-inktank':

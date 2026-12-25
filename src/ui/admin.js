@@ -480,10 +480,10 @@ export function renderAdminModal(modal, state, actions) {
         <button class="btn-outline" id="adm-quick-orders">Manage Orders (${adminOrders.length})</button>
         ${cloudCatalogActive && ui.confirmSeed ? `
           <button class="btn-outline" id="adm-seed-cancel" ${ui.busy ? 'disabled' : ''}>Cancel Reset</button>
-          <button class="btn-primary" id="adm-seed-confirm" ${ui.busy ? 'disabled' : ''}>Confirm Reset 18 Defaults</button>
+          <button class="btn-primary" id="adm-seed-confirm" ${ui.busy ? 'disabled' : ''}>Confirm Reset ${DEFAULT_PRODUCTS.length} Defaults</button>
         ` : `
           <button class="btn-outline" id="adm-seed-btn" ${ui.busy ? 'disabled' : ''}>
-            ${cloudCatalogActive ? 'Reset Default 18 Products' : 'Seed 18 Default Products'}
+            ${cloudCatalogActive ? `Reset Default ${DEFAULT_PRODUCTS.length} Products` : `Seed ${DEFAULT_PRODUCTS.length} Default Products`}
           </button>
         `}
       </div>
@@ -513,7 +513,7 @@ export function renderAdminModal(modal, state, actions) {
         <select id="adm-cat-filter" class="select-input">
           ${CATEGORIES.map((c) => `<option value="${c.id}" ${ui.category === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
         </select>
-        ${!cloudCatalogActive ? `<button class="btn-outline sm" id="adm-seed-inline">Seed 18</button>` : ''}
+        ${!cloudCatalogActive ? `<button class="btn-outline sm" id="adm-seed-inline">Seed ${DEFAULT_PRODUCTS.length}</button>` : ''}
         <button class="btn-primary sm" id="adm-new-btn">+ New Product</button>
       </div>
 
