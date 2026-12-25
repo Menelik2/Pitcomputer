@@ -1039,3 +1039,106 @@ export function createGlowHaloTexture(inner = 'rgba(255,60,48,0.55)', mid = 'rgb
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// Precision diagonal rubberized thumb-grip bump map inspired by Logitech MX Master 3S
+export function createMouseGripBumpTexture() {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  ctx.fillStyle = '#505050';
+  ctx.fillRect(0, 0, 256, 256);
+  // Crisp parallel diagonal ridges with subtle bevel highlights
+  ctx.lineWidth = 5;
+  for (let i = -256; i < 512; i += 14) {
+    ctx.strokeStyle = '#d4d4d4';
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 190, 256);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#262626';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(i + 5, 0);
+    ctx.lineTo(i + 195, 256);
+    ctx.stroke();
+    ctx.lineWidth = 5;
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.2, 1.4);
+  return tex;
+}
+
+// Neutral bright micro-grain shell albedo (multiplies cleanly with Graphite / Pale Gray swatch tint!)
+export function createMouseShellAlbedoTexture() {
+  const { canvas, ctx } = makeCanvas(512, 512);
+  ctx.fillStyle = '#f8f9fb';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle matte soft-touch micro-speckle
+  for (let i = 0; i < 4200; i++) {
+    const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const y = (Math.sin(i * 78.233) * 19341.123) % 1;
+    const px = Math.abs(x) * 512;
+    const py = Math.abs(y) * 512;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(px, py, 2, 2);
+  }
+
+  // Slight sculpted AO darkening along front button bevel edge & sides
+  const sideGrad = ctx.createLinearGradient(0, 0, 512, 0);
+  sideGrad.addColorStop(0, 'rgba(0,0,0,0.12)');
+  sideGrad.addColorStop(0.14, 'rgba(0,0,0,0)');
+  sideGrad.addColorStop(0.86, 'rgba(0,0,0,0)');
+  sideGrad.addColorStop(1, 'rgba(0,0,0,0.14)');
+  ctx.fillStyle = sideGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle carved split-button dividing seam between Left & Right click (front = v near 0 / top of canvas)
+  ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(256, 0);
+  ctx.lineTo(256, 210);
+  ctx.stroke();
+
+  // Horizontal subtle seam behind buttons separating palm arch from click deck
+  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(72, 232);
+  ctx.quadraticCurveTo(256, 250, 440, 232);
+  ctx.stroke();
+
+  // Crisp subtle "logi" palm mark (neutral light-on-dark / dark-on-light contrast via muted gray)
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.font = 'bold 46px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('logi', 256, 396);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Precision CNC machined MagSpeed stainless-steel scroll wheel grooves
+export function createKnurledWheelTexture() {
+  const { canvas, ctx } = makeCanvas(256, 64);
+  ctx.fillStyle = '#aeb6bf';
+  ctx.fillRect(0, 0, 256, 64);
+  for (let x = 0; x < 256; x += 8) {
+    ctx.fillStyle = '#e7ecf2';
+    ctx.fillRect(x, 0, 4, 64);
+    ctx.fillStyle = '#4f5761';
+    ctx.fillRect(x + 4, 0, 2, 64);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+

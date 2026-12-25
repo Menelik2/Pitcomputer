@@ -5,6 +5,9 @@ import {
   createScreenTexture,
   createKeyboardTexture,
   createSwitchPanelTexture,
+  createMouseGripBumpTexture,
+  createMouseShellAlbedoTexture,
+  createKnurledWheelTexture,
 } from './textures.js';
 
 const gltfLoader = new GLTFLoader();
@@ -449,60 +452,364 @@ function buildKeyboard(product) {
 
 function buildMouse(product) {
   const g = new THREE.Group();
-  const bodyMat = makeChassisMat(product.colors?.[0]?.hex || '#373b42', 0.24, 0.42);
-  const gripMat = new THREE.MeshStandardMaterial({ color: '#1e2126', roughness: 0.82 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: '#cfd5dc', metalness: 0.94, roughness: 0.16 });
+  const baseHex = product.colors?.[0]?.hex || '#3b3e44';
 
-  // Matte lower skate base
-  const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.115, 0.012, 24), gripMat);
-  basePlate.scale.set(0.84, 1, 1.38);
-  basePlate.position.y = 0.006;
-  g.add(basePlate);
+  const shellTex = createMouseShellAlbedoTexture();
+  const gripBumpTex = createMouseGripBumpTexture();
+  const knurlTex = createKnurledWheelTexture();
 
-  // Sculpted ergonomic main arch shell
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.142, 28, 20), bodyMat);
-  shell.scale.set(0.76, 0.54, 1.28);
-  shell.position.y = 0.06;
-  shell.castShadow = true;
-  g.add(shell);
+  // Matte soft-touch tintable main shell (live-tints cleanly between Graphite & Pale Gray!)
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: baseHex,
+    map: shellTex,
+    roughness: 0.44,
+    metalness: 0.08,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.52,
+  });
+  // Rubberized thumb/side grip with real diagonal MX Master 3S ridges
+  const gripMat = new THREE.MeshStandardMaterial({
+    color: '#20242a',
+    bumpMap: gripBumpTex,
+    bumpScale: 0.0045,
+    roughness: 0.86,
+    metalness: 0.04,
+  });
+  const chassisDarkMat = new THREE.MeshStandardMaterial({ color: '#1b1e23', roughness: 0.58, metalness: 0.18 });
+  const wheelMat = new THREE.MeshStandardMaterial({
+    color: '#e2e7ed',
+    map: knurlTex,
+    bumpMap: knurlTex,
+    bumpScale: 0.004,
+    metalness: 0.92,
+    roughness: 0.22,
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: '#d5dbe2', metalness: 0.95, roughness: 0.14 });
+  const ptfeMat = new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: 0.22, metalness: 0.05 });
 
-  // Split click divider seam
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.022, 0.14), gripMat);
-  seam.position.set(0, 0.118, -0.09);
-  seam.rotation.x = 0.35;
-  g.add(seam);
+  // Exact parametric ergonomic MX Master 3S profile helper
+  // Front tip at v=0 (z=-0.185), rear palm end at v=1 (z=+0.185)
+  const L = 0.37;
+  const skirtY = 0.01;
+  const smoothstep = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  const gauss = (x, mu, sig) => {
+    const d = (x - mu) / sig;
+    return Math.exp(-d * d);
+  };
 
-  // Contoured thumb rest wing with rubberized ridge texture
-  const wing = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.088, 0.024, 18), gripMat);
-  wing.scale.set(0.78, 1, 1.6);
-  wing.position.set(-0.088, 0.016, 0.025);
-  g.add(wing);
+  const getBounds = (v) => {
+    const s = Math.sin(Math.PI * (0.04 + v * 0.92));
+    const coreHalfW = 0.096 * Math.pow(Math.max(0, s), 0.56);
+    // Flared contoured left (-X) thumb rest wing
+    const thumbFlare = 0.036 * gauss(v, 0.55, 0.23);
+    // Slight right (+X) pinky shelf taper
+    const pinkyFlare = 0.009 * gauss(v, 0.5, 0.26);
+    return {
+      xMin: -(coreHalfW + thumbFlare),
+      xMax: coreHalfW + pinkyFlare,
+    };
+  };
 
-  // Machined MagSpeed top steel scroll wheel + mode button
-  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.022, 22), metalMat);
-  wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0, 0.122, -0.075);
-  g.add(wheel);
-  const dpiBtn = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.01, 0.028), metalMat);
-  dpiBtn.position.set(0, 0.132, -0.032);
-  g.add(dpiBtn);
+  const getShellPos = (u, v) => {
+    const z = (v - 0.5) * L;
+    const { xMin, xMax } = getBounds(v);
+    const x = xMin + ((u + 1) * 0.5) * (xMax - xMin);
 
-  // Horizontal side thumb wheel + back/forward buttons
-  const sideWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.044, 18), metalMat);
-  sideWheel.rotation.x = Math.PI / 2;
-  sideWheel.position.set(-0.082, 0.074, -0.01);
-  g.add(sideWheel);
-  for (let i = 0; i < 2; i++) {
-    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.028), gripMat);
-    sb.position.set(-0.086, 0.072, 0.035 + i * 0.034);
-    g.add(sb);
+    // Longitudinal silhouette: low crisp nose sloping up to tall palm hump at v≈0.55
+    const hump = 0.124 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.86)), 0.72);
+    const noseLift = 0.016 * (1 - smoothstep(0.0, 0.22, v));
+    const rearDrop = smoothstep(0.88, 1.0, v) * 0.018;
+    const baseArch = Math.max(0.004, hump + noseLift - rearDrop);
+
+    // Right-hand ergonomic tilt (higher on left-center index ridge, slopes down to pinky)
+    const tiltFactor = 1.0 - 0.21 * u * smoothstep(0.05, 0.28, v) * (1 - smoothstep(0.85, 1.0, v));
+
+    // Rounded shoulder cross-section dome
+    const edgeDist = Math.max(0, 1 - u * u);
+    const dome = Math.pow(edgeDist, 0.54);
+
+    let y = skirtY + baseArch * tiltFactor * dome;
+
+    // Contoured thumb scoop flare on left (-X) side creating a true ergonomic ledge
+    const thumbZoneV = smoothstep(0.2, 0.4, v) * (1 - smoothstep(0.72, 0.9, v));
+    const thumbZoneU = 1 - smoothstep(-0.98, -0.52, u);
+    const scoop = 0.028 * thumbZoneU * thumbZoneV * Math.sin(Math.PI * Math.max(0, Math.min(1, (-u - 0.48) / 0.52)));
+    y = Math.max(skirtY + 0.006, y - scoop);
+
+    // Subtle concave fingertip comfort grooves on Left & Right click paddles
+    const fingerV = smoothstep(0.04, 0.14, v) * (1 - smoothstep(0.32, 0.44, v));
+    const lmbGroove = gauss(u, -0.34, 0.21) * fingerV * 0.0055;
+    const rmbGroove = gauss(u, 0.34, 0.21) * fingerV * 0.0055;
+    y -= (lmbGroove + rmbGroove);
+
+    // Deep carved center scroll-wheel well recess between LMB & RMB
+    const wellV = smoothstep(0.11, 0.16, v) * (1 - smoothstep(0.33, 0.39, v));
+    const wellU = 1 - smoothstep(0.06, 0.16, Math.abs(u));
+    y -= 0.024 * wellV * wellU;
+
+    // Slight rim lip curl near base
+    if (Math.abs(u) > 0.94 || v < 0.03 || v > 0.97) {
+      y = Math.max(skirtY + 0.002, y);
+    }
+
+    return [x, y, z];
+  };
+
+  // Build watertight sculpted upper shell BufferGeometry
+  const segU = 40;
+  const segV = 36;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = (iu / segU) * 2 - 1;
+      const [x, y, z] = getShellPos(u, v);
+      positions.push(x, y, z);
+      uvs.push(iu / segU, 1 - v);
+    }
+  }
+  const stride = segU + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      // Upward outward (+Y) winding
+      indices.push(a, c, b, b, c, d);
+    }
   }
 
-  // Tiny green power/battery indicator dot
-  const led = new THREE.Mesh(new THREE.CircleGeometry(0.006, 10), new THREE.MeshBasicMaterial({ color: '#22c55e' }));
-  led.rotation.x = -Math.PI / 2;
-  led.position.set(-0.055, 0.095, 0.01);
+  // Build closed vertical matte skirt connecting shell perimeter down to y = 0.002
+  const addSkirtQuad = (p0, p1, flip = false) => {
+    const idx = positions.length / 3;
+    positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p0[0], 0.006, p0[2], p1[0], 0.006, p1[2]);
+    uvs.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5);
+    if (!flip) {
+      indices.push(idx, idx + 2, idx + 1, idx + 1, idx + 2, idx + 3);
+    } else {
+      indices.push(idx, idx + 1, idx + 2, idx + 1, idx + 3, idx + 2);
+    }
+  };
+  for (let iv = 0; iv < segV; iv++) {
+    addSkirtQuad(getShellPos(-1, iv / segV), getShellPos(-1, (iv + 1) / segV), false);
+    addSkirtQuad(getShellPos(1, iv / segV), getShellPos(1, (iv + 1) / segV), true);
+  }
+  for (let iu = 0; iu < segU; iu++) {
+    addSkirtQuad(getShellPos((iu / segU) * 2 - 1, 0), getShellPos(((iu + 1) / segU) * 2 - 1, 0), true);
+    addSkirtQuad(getShellPos((iu / segU) * 2 - 1, 1), getShellPos(((iu + 1) / segU) * 2 - 1, 1), false);
+  }
+
+  const shellGeo = new THREE.BufferGeometry();
+  shellGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  shellGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  shellGeo.setIndex(indices);
+  shellGeo.computeVertexNormals();
+
+  const shellMesh = new THREE.Mesh(shellGeo, bodyMat);
+  shellMesh.castShadow = true;
+  shellMesh.receiveShadow = true;
+  g.add(shellMesh);
+
+  // Diagonal-ribbed matte rubber thumb-wing overlay (left side contour)
+  const wingSegs = 16;
+  const wPos = [];
+  const wUvs = [];
+  const wIdx = [];
+  for (let iv = 0; iv <= wingSegs; iv++) {
+    const v = 0.24 + (iv / wingSegs) * 0.56;
+    for (let iu = 0; iu <= 10; iu++) {
+      const u = -0.99 + (iu / 10) * 0.4;
+      const [x, y, z] = getShellPos(u, v);
+      wPos.push(x - 0.002, y + 0.0018, z);
+      wUvs.push(iu / 10, iv / wingSegs);
+    }
+  }
+  for (let iv = 0; iv < wingSegs; iv++) {
+    for (let iu = 0; iu < 10; iu++) {
+      const a = iv * 11 + iu;
+      const b = a + 1;
+      const c = a + 11;
+      const d = c + 1;
+      wIdx.push(a, c, b, b, c, d);
+    }
+  }
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
+  wingGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wUvs, 2));
+  wingGeo.setIndex(wIdx);
+  wingGeo.computeVertexNormals();
+  g.add(new THREE.Mesh(wingGeo, gripMat));
+
+  // Subtle ribbed rubber pinky grip strip on right (+X) edge
+  const rPos = [];
+  const rUvs = [];
+  const rIdx = [];
+  for (let iv = 0; iv <= 12; iv++) {
+    const v = 0.3 + (iv / 12) * 0.5;
+    for (let iu = 0; iu <= 6; iu++) {
+      const u = 0.72 + (iu / 6) * 0.27;
+      const [x, y, z] = getShellPos(u, v);
+      rPos.push(x + 0.0018, y + 0.0015, z);
+      rUvs.push(iu / 6, iv / 12);
+    }
+  }
+  for (let iv = 0; iv < 12; iv++) {
+    for (let iu = 0; iu < 6; iu++) {
+      const a = iv * 7 + iu;
+      const b = a + 1;
+      const c = a + 7;
+      const d = c + 1;
+      rIdx.push(a, c, b, b, c, d);
+    }
+  }
+  const pinkyGeo = new THREE.BufferGeometry();
+  pinkyGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+  pinkyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
+  pinkyGeo.setIndex(rIdx);
+  pinkyGeo.computeVertexNormals();
+  g.add(new THREE.Mesh(pinkyGeo, gripMat));
+
+  // Flat precision lower chassis plate & full underside PTFE glide skates (y = 0)
+  const baseShape = new THREE.Shape();
+  for (let iv = 0; iv <= 24; iv++) {
+    const v = iv / 24;
+    const { xMin } = getBounds(v);
+    const z = (v - 0.5) * L;
+    if (iv === 0) baseShape.moveTo(xMin * 0.96, -z);
+    else baseShape.lineTo(xMin * 0.96, -z);
+  }
+  for (let iv = 24; iv >= 0; iv--) {
+    const v = iv / 24;
+    const { xMax } = getBounds(v);
+    const z = (v - 0.5) * L;
+    baseShape.lineTo(xMax * 0.96, -z);
+  }
+  baseShape.closePath();
+  const baseGeo = new THREE.ExtrudeGeometry(baseShape, { depth: 0.01, bevelEnabled: false });
+  baseGeo.rotateX(-Math.PI / 2);
+  const baseMesh = new THREE.Mesh(baseGeo, chassisDarkMat);
+  baseMesh.position.y = 0.002;
+  baseMesh.receiveShadow = true;
+  g.add(baseMesh);
+
+  // 4 rounded PTFE Teflon glide feet flush at y = 0.001
+  const skateSpecs = [
+    [-0.042, -0.125, 0.056, 0.022],
+    [0.036, -0.12, 0.048, 0.022],
+    [-0.088, 0.01, 0.022, 0.082],
+    [0.0, 0.125, 0.095, 0.022],
+  ];
+  skateSpecs.forEach(([sx, sz, sw, sd]) => {
+    const skate = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.003, sd), ptfeMat);
+    skate.position.set(sx, 0.0015, sz);
+    g.add(skate);
+  });
+
+  // Darkfield 8K optical sensor lens ring underneath
+  const sensorRing = new THREE.Mesh(new THREE.RingGeometry(0.01, 0.018, 20), chromeMat);
+  sensorRing.rotation.x = Math.PI / 2;
+  sensorRing.position.set(0.0, 0.001, -0.01);
+  g.add(sensorRing);
+  const sensorGlass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.01, 16),
+    new THREE.MeshPhysicalMaterial({ color: '#0a2239', roughness: 0.05, metalness: 0.4, clearcoat: 1 })
+  );
+  sensorGlass.rotation.x = Math.PI / 2;
+  sensorGlass.position.set(0.0, 0.0012, -0.01);
+  g.add(sensorGlass);
+
+  // Machined MagSpeed stainless-steel top scroll wheel seated inside carved center well
+  const wheelWellPos = getShellPos(0, 0.25);
+  const wellPocket = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.072), chassisDarkMat);
+  wellPocket.position.set(0, wheelWellPos[1] + 0.006, wheelWellPos[2]);
+  wellPocket.rotation.x = -0.25;
+  g.add(wellPocket);
+
+  const wheelGrp = new THREE.Group();
+  const magWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.019, 32), wheelMat);
+  magWheel.rotation.z = Math.PI / 2;
+  const flangeGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.0025, 32);
+  const fL = new THREE.Mesh(flangeGeo, chromeMat);
+  fL.rotation.z = Math.PI / 2;
+  fL.position.x = -0.0102;
+  const fR = fL.clone();
+  fR.position.x = 0.0102;
+  wheelGrp.add(magWheel, fL, fR);
+  wheelGrp.position.set(0, wheelWellPos[1] + 0.025, wheelWellPos[2] - 0.006);
+  g.add(wheelGrp);
+
+  // Mode-shift chrome pill button nestled right behind scroll wheel
+  const modePos = getShellPos(0, 0.415);
+  const modeBezel = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.008, 0.036), chassisDarkMat);
+  modeBezel.position.set(0, modePos[1] + 0.002, modePos[2]);
+  modeBezel.rotation.x = -0.14;
+  const modeBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0068, 0.008, 16), chromeMat);
+  modeBtn.scale.set(1.0, 1, 2.2);
+  modeBtn.position.set(0, modePos[1] + 0.0055, modePos[2]);
+  modeBtn.rotation.x = -0.14;
+  g.add(modeBezel, modeBtn);
+
+  // Crisp left-wall recessed eyebrow housing the horizontal thumb scroll wheel + Back/Forward buttons
+  const swBase = getShellPos(-0.78, 0.43);
+  const swHousing = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.064), chassisDarkMat);
+  swHousing.position.set(swBase[0] - 0.004, swBase[1] - 0.002, swBase[2]);
+  swHousing.rotation.z = -0.35;
+  g.add(swHousing);
+
+  const sideWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.044, 24), wheelMat);
+  sideWheel.rotation.x = Math.PI / 2;
+  sideWheel.position.set(swBase[0] - 0.01, swBase[1] + 0.003, swBase[2]);
+  g.add(sideWheel);
+
+  for (let i = 0; i < 2; i++) {
+    const bp = getShellPos(-0.78, 0.56 + i * 0.095);
+    const sideBtn = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.012, 0.028), chassisDarkMat);
+    sideBtn.position.set(bp[0] - 0.008, bp[1] + 0.002, bp[2]);
+    sideBtn.rotation.z = -0.32;
+    g.add(sideBtn);
+  }
+
+  // Subtle gesture button ridge flush along bottom of thumb wing
+  const gestPos = getShellPos(-0.92, 0.55);
+  const gestureRidge = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.048), chromeMat);
+  gestureRidge.position.set(gestPos[0] + 0.004, gestPos[1] + 0.003, gestPos[2]);
+  g.add(gestureRidge);
+
+  // Subtle glowing green battery/status LED dot
+  const ledPos = getShellPos(-0.62, 0.50);
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 12), new THREE.MeshBasicMaterial({ color: '#22c55e' }));
+  led.rotation.x = -Math.PI / 2 + 0.12;
+  led.rotation.z = 0.25;
+  led.position.set(ledPos[0] - 0.004, ledPos[1] + 0.0045, ledPos[2]);
   g.add(led);
+
+  // Recessed USB-C fast-charging port right in the front nose lip
+  const portFrame = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.012, 0.014), chromeMat);
+  portFrame.position.set(0, 0.018, -L / 2 + 0.006);
+  const portHole = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.007, 0.016), new THREE.MeshBasicMaterial({ color: '#0b0d10' }));
+  portHole.position.set(0, 0.018, -L / 2 + 0.0055);
+  g.add(portFrame, portHole);
+
+  // Companion Logi Bolt nano USB wireless receiver resting right beside the mouse
+  const rxGrp = new THREE.Group();
+  const rxShell = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.016, 0.024), chassisDarkMat);
+  rxShell.position.y = 0.008;
+  rxShell.castShadow = true;
+  const rxMetal = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.011, 0.028), chromeMat);
+  rxMetal.position.set(0, 0.007, -0.024);
+  const rxPort = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: '#1b1f24' }));
+  rxPort.position.set(0, 0.007, -0.037);
+  rxGrp.add(rxShell, rxMetal, rxPort);
+  rxGrp.position.set(0.145, 0, 0.075);
+  rxGrp.rotation.y = -0.38;
+  g.add(rxGrp);
 
   return { group: g, tintMaterials: [bodyMat], features: {}, availableActions: [] };
 }
