@@ -1040,42 +1040,73 @@ export function buildShowroom(scene) {
   sidePrt.position.set(1.25, 0, -9.2);
   group.add(sidePrt);
 
-  // Realistic ergonomic mesh office chair with silver spine & 5-star caster wheels
+  // Realistic ergonomic mesh office chair with rounded cushions, silver spine & 5-star caster wheels
   const chair = new THREE.Group();
-  addCircleAO(0.18, -8.68, 0.55, 0.35);
-  const meshMat = new THREE.MeshStandardMaterial({ color: '#191e24', roughness: 0.72, metalness: 0.14 });
-  const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.075, 0.52), meshMat);
-  cSeat.position.y = 0.49;
+  addCircleAO(0.18, -8.68, 0.56, 0.36);
+  const meshMat = new THREE.MeshStandardMaterial({ color: '#1b2027', roughness: 0.78, metalness: 0.1 });
+  const cushionMat = new THREE.MeshStandardMaterial({ color: '#181c22', roughness: 0.86, metalness: 0.05 });
+
+  // Rounded upholstered seat cushion
+  const cSeat = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.44, 6, 16), cushionMat);
+  cSeat.rotation.z = Math.PI / 2;
+  cSeat.scale.set(1.0, 1.0, 5.4);
+  cSeat.position.set(0, 0.485, 0.02);
   cSeat.castShadow = true;
-  const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.64, 0.055), meshMat);
+  cSeat.receiveShadow = true;
+
+  // Slightly contoured rounded mesh backrest
+  const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.62, 0.048), meshMat);
   cBack.position.set(0, 0.85, -0.24);
   cBack.rotation.x = -0.1;
-  const cSpine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.04), chromeMat);
-  cSpine.position.set(0, 0.76, -0.28);
-  const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.05), meshMat);
-  cHead.position.set(0, 1.28, -0.3);
-  const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 12), chromeMat);
+  cBack.castShadow = true;
+  // Side frame rails flanking mesh back
+  for (const sx of [-0.245, 0.245]) {
+    const rail = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.58, 6, 12), darkMetalMat);
+    rail.position.set(sx, 0.85, -0.24);
+    rail.rotation.x = -0.1;
+    chair.add(rail);
+  }
+  const topRail = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.48, 6, 12), darkMetalMat);
+  topRail.rotation.z = Math.PI / 2;
+  topRail.position.set(0, 1.155, -0.27);
+  // Subtle ergonomic lumbar pad + chrome spine
+  const cSpine = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.56, 0.036), chromeMat);
+  cSpine.position.set(0, 0.77, -0.275);
+  cSpine.rotation.x = -0.1;
+  const cLumbar = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.34, 6, 12), darkMetalMat);
+  cLumbar.rotation.z = Math.PI / 2;
+  cLumbar.position.set(0, 0.72, -0.258);
+  // Rounded padded headrest behind neck
+  const cHead = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.22, 6, 14), cushionMat);
+  cHead.rotation.z = Math.PI / 2;
+  cHead.scale.set(1.0, 1.0, 0.68);
+  cHead.position.set(0, 1.275, -0.295);
+  const hPost = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.026), chromeMat);
+  hPost.position.set(0, 1.2, -0.285);
+  const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 16), chromeMat);
   cStem.position.y = 0.28;
-  // Armrests
-  for (const sx of [-0.28, 0.28]) {
-    const aPost = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.05), darkMetalMat);
-    aPost.position.set(sx, 0.59, -0.02);
-    const aPad = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.28), darkMetalMat);
-    aPad.position.set(sx, 0.7, 0.02);
+  // Rounded T-armrests
+  for (const sx of [-0.29, 0.29]) {
+    const aPost = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.22, 0.048), darkMetalMat);
+    aPost.position.set(sx, 0.585, -0.01);
+    const aPad = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.22, 6, 12), cushionMat);
+    aPad.rotation.x = Math.PI / 2;
+    aPad.scale.set(1.15, 1, 0.58);
+    aPad.position.set(sx, 0.695, 0.04);
     chair.add(aPost, aPad);
   }
-  // 5-star base with caster wheels
+  // 5-star chrome/matte base with twin caster wheels
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.042), darkMetalMat);
     arm.position.set(Math.cos(a) * 0.16, 0.09, Math.sin(a) * 0.16);
     arm.rotation.y = -a;
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.026, 12), darkMetalMat);
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.026, 14), darkMetalMat);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(Math.cos(a) * 0.3, 0.032, Math.sin(a) * 0.3);
     chair.add(arm, wheel);
   }
-  chair.add(cSeat, cBack, cSpine, cHead, cStem);
+  chair.add(cSeat, cBack, topRail, cSpine, cLumbar, cHead, hPost, cStem);
   const boss = buildShopBoss();
   chair.add(boss.group);
   chair.position.set(0.18, 0, -8.68);
@@ -1324,6 +1355,7 @@ export function buildShowroom(scene) {
       haloDiscMat.opacity = 0.55;
       motes.material.opacity = 0.26;
     }
+    boss.applyLighting?.(preset);
   };
 
   applyLightingPreset('daylight');
