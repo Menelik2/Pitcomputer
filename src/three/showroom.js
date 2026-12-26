@@ -18,6 +18,7 @@ import {
   createWallNoticeTexture,
   createGlowHaloTexture,
 } from './textures.js';
+import { buildShopBoss } from './boss.js';
 
 export function buildShowroom(scene) {
   const group = new THREE.Group();
@@ -1075,6 +1076,8 @@ export function buildShowroom(scene) {
     chair.add(arm, wheel);
   }
   chair.add(cSeat, cBack, cSpine, cHead, cStem);
+  const boss = buildShopBoss();
+  chair.add(boss.group);
   chair.position.set(0.18, 0, -8.68);
   chair.rotation.y = 0.18;
   group.add(chair);
@@ -1325,5 +1328,5 @@ export function buildShowroom(scene) {
 
   applyLightingPreset('daylight');
 
-  return { group, motes, cabinetEntries, applyLightingPreset };
+  return { group, motes, cabinetEntries, boss, applyLightingPreset };
 }

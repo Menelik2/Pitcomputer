@@ -529,6 +529,13 @@ export class PitoryEngine {
     // Gently float sunlit motes
     this.showroom.motes.rotation.y = t * 0.015;
 
+    // Subtle lifelike breathing & gentle friendly head movement for the Boss in the chair
+    if (this.showroom.boss) {
+      this.showroom.boss.upper.position.y = 0.64 + Math.sin(t * 1.45) * 0.004;
+      this.showroom.boss.headGrp.rotation.y = 0.04 + Math.sin(t * 0.55) * 0.11;
+      this.showroom.boss.headGrp.rotation.x = 0.03 + Math.sin(t * 0.85) * 0.025;
+    }
+
     // Animate products
     const labels = [];
     const halfW = (this.canvas.clientWidth || window.visualViewport?.width || window.innerWidth) / 2;
